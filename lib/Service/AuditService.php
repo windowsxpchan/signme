@@ -1,0 +1,84 @@
+<?php
+declare(strict_types=1);
+
+namespace OCA\SignMe\Service;
+
+use OCA\SignMe\Db\Store;
+
+/**
+ * Append-only, hash-chained audit trail. Each event's hash covers the previous
+ * event's hash, so editing or deleting any row breaks the chain.
+ */
+class AuditService
+{
+    private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
+
+    public const LABELS = [
+        'created' => 'Envelope created',
+        'sent' => 'Envelope sent',
+        'email_sent' => 'Signing request emailed',
+        'notified' => 'Signing request sent in Nextcloud',
+        'email_failed' => 'Email delivery failed',
+        'reminder_sent' => 'Reminder sent',
+        'viewed' => 'Document viewed',
+        'consent' => 'Consented to electronic signing',
+        'signed' => 'Document signed',
+        'declined' => 'Signing declined',
+        'voided' => 'Envelope voided',
+        'completed' => 'Envelope completed',
+        'sealed' => 'Signed PDF generated',
+        'seal_failed' => 'Signed PDF generation failed',
+        'saved_to_files' => 'Signed PDF saved to Files',
+        'transferred' => 'Envelope reassigned',
+    ];
+
+    public function __construct(private Store $store)
+    {
+    }
+
+    public function log(int $envelopeId, ?int $recipientId, string $event, string $detail): void
+    {
+        $web = PHP_SAPI !== 'cli';
+        $row = [
+            'envelope_id' => $envelopeId,
+            'recipient_id' => $recipientId,
+            'event' => $event,
+            'detail' => $detail,
+            'ip' => $web ? Util::clientIp() : '',
+            'user_agent' => $web ? Util::userAgent() : '',
+            'created_at' => Util::now(),
+            'prev_hash' => $this->store->lastAuditHash($envelopeId) ?? self::GENESIS,
+        ];
+        $row['hash'] = self::hash($row);
+        $this->store->insert(Store::A, $row);
+    }
+
+    private static function hash(array $r): string
+    {
+        return hash('sha256', implode("\x1f", [
+            $r['prev_hash'], $r['envelope_id'], $r['recipient_id'] ?? '', $r['event'], $r['detail'], $r['ip'] ?? '', $r['user_agent'] ?? '', $r['created_at'],
+        ]));
+    }
+
+    public function events(int $envelopeId): array
+    {
+        return $this->store->auditEvents($envelopeId);
+    }
+
+    public function verify(int $envelopeId): bool
+    {
+        $prev = self::GENESIS;
+        foreach ($this->events($envelopeId) as $e) {
+            if ($e['prev_hash'] !== $prev || !hash_equals((string) $e['hash'], self::hash($e))) {
+                return false;
+            }
+            $prev = $e['hash'];
+        }
+        return true;
+    }
+
+    public static function label(string $event): string
+    {
+        return self::LABELS[$event] ?? $event;
+    }
+}

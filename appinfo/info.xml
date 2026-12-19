@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>signme</id>
+    <name>SignMe</name>
+    <summary>Request and collect electronic signatures on PDFs in your Files</summary>
+    <description><![CDATA[SignMe adds electronic signatures to Nextcloud.
+
+* **Request signatures from Files**: choose *Request signatures* on any PDF, add colleagues or outside people, and place signature, initials, date, name, text and checkbox fields.
+* **Sign anywhere**: Nextcloud users sign from a notification; outside signers get a private email link and need no account.
+* **Signed copies land in Files**: the completed PDF, with a certificate of completion and a tamper-evident audit trail, is saved next to the original and to every signer's Files.
+* **Stay informed**: notifications, activity stream entries, emails, a Dashboard widget and unified search.
+* **Verify any copy**: check that a PDF is an unmodified completed document, from Files or a public verification page.
+* **Oversight**: administrators choose who may send and which groups can see every envelope the organisation sends.
+
+Signatures are simple electronic signatures (consent + audit trail), not certificate-based digital signatures.]]></description>
+    <version>1.0.0</version>
+    <licence>mit</licence>
+    <author>SignMe contributors</author>
+    <namespace>SignMe</namespace>
+    <category>files</category>
+    <category>office</category>
+    <category>security</category>
+    <website>https://github.com/windowsxpchan/signme</website>
+    <bugs>https://github.com/windowsxpchan/signme/issues</bugs>
+    <repository type="git">https://github.com/windowsxpchan/signme.git</repository>
+    <screenshot>https://raw.githubusercontent.com/windowsxpchan/signme/main/docs/screenshots/prepare.png</screenshot>
+    <screenshot>https://raw.githubusercontent.com/windowsxpchan/signme/main/docs/screenshots/files-menu.png</screenshot>
+    <screenshot>https://raw.githubusercontent.com/windowsxpchan/signme/main/docs/screenshots/sign.png</screenshot>
+    <dependencies>
+        <php min-version="8.1"/>
+        <lib>zlib</lib>
+        <nextcloud min-version="33" max-version="35"/>
+    </dependencies>
+    <settings>
+        <admin>OCA\SignMe\Settings\Admin</admin>
+        <admin-section>OCA\SignMe\Settings\AdminSection</admin-section>
+    </settings>
+    <activity>
+        <settings>
+            <setting>OCA\SignMe\Activity\Setting</setting>
+        </settings>
+        <filters>
+            <filter>OCA\SignMe\Activity\Filter</filter>
+        </filters>
+        <providers>
+            <provider>OCA\SignMe\Activity\Provider</provider>
+        </providers>
+    </activity>
+    <navigations>
+        <navigation>
+            <name>Signatures</name>
+            <route>signme.page.index</route>
+            <icon>app.svg</icon>
+            <order>8</order>
+        </navigation>
+    </navigations>
+</info>

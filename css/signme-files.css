@@ -1,0 +1,10 @@
+.signme-files-modal { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.signme-files-card { background: var(--color-main-background); color: var(--color-main-text); border-radius: var(--border-radius-large, 10px); padding: 22px; max-width: 520px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.signme-files-card h2 { font-size: 20px; font-weight: bold; margin: 0 0 10px; }
+.signme-files-card p { margin: 0 0 10px; }
+.signme-files-card .ok { color: var(--color-success-text, var(--color-success)); }
+.signme-files-card .warn { color: var(--color-warning-text, var(--color-warning)); }
+.signme-files-card .err { color: var(--color-error-text, var(--color-error)); }
+.signme-files-card .mono { font-family: var(--font-face-monospace, monospace); font-size: 12px; color: var(--color-text-maxcontrast); overflow-wrap: anywhere; }
+.signme-files-card a { color: var(--color-primary-element); text-decoration: underline; }
+.signme-files-actions { display: flex; justify-content: flex-end; margin-top: 12px; }

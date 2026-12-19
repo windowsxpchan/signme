@@ -1,0 +1,255 @@
+<?php
+declare(strict_types=1);
+
+namespace OCA\SignMe\Db;
+
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
+
+/** All database access for SignMe. Rows are returned as plain arrays. */
+class Store
+{
+    public const E = 'signme_envelopes';
+    public const R = 'signme_recipients';
+    public const F = 'signme_fields';
+    public const A = 'signme_audit';
+
+    public function __construct(private IDBConnection $db)
+    {
+    }
+
+    public function db(): IDBConnection
+    {
+        return $this->db;
+    }
+
+    // ------------------------------------------------------------ generic
+
+    private function one(string $table, array $where): ?array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from($table);
+        foreach ($where as $col => $val) {
+            $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val, is_int($val) ? IQueryBuilder::PARAM_INT : IQueryBuilder::PARAM_STR)));
+        }
+        $qb->setMaxResults(1);
+        $res = $qb->executeQuery();
+        $row = $res->fetch();
+        $res->closeCursor();
+        return $row ?: null;
+    }
+
+    public function insert(string $table, array $data): int
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->insert($table);
+        foreach ($data as $col => $val) {
+            $qb->setValue($col, $qb->createNamedParameter($val, $this->type($val)));
+        }
+        $qb->executeStatement();
+        return $qb->getLastInsertId();
+    }
+
+    /**
+     * Updates one row. When $onlyIfStatus is given the update applies only while the row
+     * still has one of those statuses, which makes state changes atomic.
+     */
+    public function update(string $table, int $id, array $data, ?array $onlyIfStatus = null): int
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->update($table);
+        foreach ($data as $col => $val) {
+            $qb->set($col, $qb->createNamedParameter($val, $this->type($val)));
+        }
+        $qb->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+        if ($onlyIfStatus !== null) {
+            $qb->andWhere($qb->expr()->in('status', $qb->createNamedParameter($onlyIfStatus, IQueryBuilder::PARAM_STR_ARRAY)));
+        }
+        return $qb->executeStatement();
+    }
+
+    private function type(mixed $val): int
+    {
+        return match (true) {
+            $val === null => IQueryBuilder::PARAM_NULL,
+            is_int($val) => IQueryBuilder::PARAM_INT,
+            is_bool($val) => IQueryBuilder::PARAM_BOOL,
+            default => IQueryBuilder::PARAM_STR,
+        };
+    }
+
+    private function all(IQueryBuilder $qb): array
+    {
+        $res = $qb->executeQuery();
+        $rows = $res->fetchAll();
+        $res->closeCursor();
+        return $rows;
+    }
+
+    // ---------------------------------------------------------- envelopes
+
+    public function envelope(int $id): ?array
+    {
+        return $this->one(self::E, ['id' => $id]);
+    }
+
+    public function envelopeByUid(string $uid): ?array
+    {
+        return $this->one(self::E, ['uid' => $uid]);
+    }
+
+    public function envelopeByHash(string $column, string $hash): ?array
+    {
+        return in_array($column, ['final_sha256', 'original_sha256'], true) ? $this->one(self::E, [$column => $hash]) : null;
+    }
+
+    /**
+     * @param string[]|null $owners null = every owner (oversight); otherwise only these owners
+     */
+    public function listEnvelopes(?array $owners, string $viewer, ?string $status, int $limit = 500, ?string $search = null): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::E);
+        if ($owners !== null) {
+            $qb->andWhere($qb->expr()->in('owner_uid', $qb->createNamedParameter($owners ?: ['-'], IQueryBuilder::PARAM_STR_ARRAY)));
+        }
+        // Other people's drafts stay private.
+        $qb->andWhere($qb->expr()->orX(
+            $qb->expr()->neq('status', $qb->createNamedParameter('draft')),
+            $qb->expr()->eq('owner_uid', $qb->createNamedParameter($viewer)),
+        ));
+        if ($status !== null) {
+            $qb->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($status)));
+        }
+        if ($search !== null && $search !== '') {
+            $qb->andWhere($qb->expr()->iLike('title', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($search) . '%')));
+        }
+        $qb->orderBy('id', 'DESC')->setMaxResults($limit);
+        return $this->all($qb);
+    }
+
+    public function deleteEnvelope(int $id): void
+    {
+        foreach ([self::F, self::R, self::A] as $t) {
+            $qb = $this->db->getQueryBuilder();
+            $qb->delete($t)->where($qb->expr()->eq('envelope_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+        }
+        $qb = $this->db->getQueryBuilder();
+        $qb->delete(self::E)->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+    }
+
+    public function envelopesOwnedBy(string $uid): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::E)->where($qb->expr()->eq('owner_uid', $qb->createNamedParameter($uid)));
+        return $this->all($qb);
+    }
+
+    // --------------------------------------------------------- recipients
+
+    public function recipients(int $envId): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::R)
+            ->where($qb->expr()->eq('envelope_id', $qb->createNamedParameter($envId, IQueryBuilder::PARAM_INT)))
+            ->orderBy('routing_order')->addOrderBy('id');
+        return $this->all($qb);
+    }
+
+    public function recipient(int $id): ?array
+    {
+        return $this->one(self::R, ['id' => $id]);
+    }
+
+    public function recipientByToken(string $column, string $token): ?array
+    {
+        if (!in_array($column, ['token_hash', 'download_token_hash'], true) || !preg_match('/^[a-f0-9]{48}$/', $token)) {
+            return null;
+        }
+        return $this->one(self::R, [$column => hash('sha256', $token)]);
+    }
+
+    /** Envelopes waiting for this Nextcloud user's signature right now. */
+    public function waitingFor(string $userId): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('e.*')->selectAlias('r.id', 'rid')->selectAlias('r.status', 'rstatus')->selectAlias('r.sent_at', 'rsent_at')
+            ->from(self::R, 'r')
+            ->innerJoin('r', self::E, 'e', $qb->expr()->eq('e.id', 'r.envelope_id'))
+            ->where($qb->expr()->eq('r.user_id', $qb->createNamedParameter($userId)))
+            ->andWhere($qb->expr()->in('r.status', $qb->createNamedParameter(['sent', 'viewed'], IQueryBuilder::PARAM_STR_ARRAY)))
+            ->andWhere($qb->expr()->eq('e.status', $qb->createNamedParameter('sent')))
+            ->orderBy('r.id', 'DESC');
+        return $this->all($qb);
+    }
+
+    /** Envelopes this user was asked to sign, any state. */
+    public function receivedBy(string $userId, int $limit = 200): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('e.*')->selectAlias('r.id', 'rid')->selectAlias('r.status', 'rstatus')
+            ->from(self::R, 'r')
+            ->innerJoin('r', self::E, 'e', $qb->expr()->eq('e.id', 'r.envelope_id'))
+            ->where($qb->expr()->eq('r.user_id', $qb->createNamedParameter($userId)))
+            ->andWhere($qb->expr()->neq('e.status', $qb->createNamedParameter('draft')))
+            ->andWhere($qb->expr()->neq('r.status', $qb->createNamedParameter('created')))
+            ->orderBy('r.id', 'DESC')->setMaxResults($limit);
+        return $this->all($qb);
+    }
+
+    public function deleteRecipientsAndFields(int $envId): void
+    {
+        foreach ([self::F, self::R] as $t) {
+            $qb = $this->db->getQueryBuilder();
+            $qb->delete($t)->where($qb->expr()->eq('envelope_id', $qb->createNamedParameter($envId, IQueryBuilder::PARAM_INT)))->executeStatement();
+        }
+    }
+
+    // ------------------------------------------------------------- fields
+
+    public function fields(int $envId): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::F)
+            ->where($qb->expr()->eq('envelope_id', $qb->createNamedParameter($envId, IQueryBuilder::PARAM_INT)))
+            ->orderBy('page')->addOrderBy('id');
+        return $this->all($qb);
+    }
+
+    public function fieldsFor(int $recipientId): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::F)
+            ->where($qb->expr()->eq('recipient_id', $qb->createNamedParameter($recipientId, IQueryBuilder::PARAM_INT)))
+            ->orderBy('page')->addOrderBy('y')->addOrderBy('x');
+        return $this->all($qb);
+    }
+
+    public function setFieldValue(int $id, ?string $value): void
+    {
+        $this->update(self::F, $id, ['value' => $value]);
+    }
+
+    // -------------------------------------------------------------- audit
+
+    public function auditEvents(int $envId): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::A)
+            ->where($qb->expr()->eq('envelope_id', $qb->createNamedParameter($envId, IQueryBuilder::PARAM_INT)))
+            ->orderBy('id');
+        return $this->all($qb);
+    }
+
+    public function lastAuditHash(int $envId): ?string
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('hash')->from(self::A)
+            ->where($qb->expr()->eq('envelope_id', $qb->createNamedParameter($envId, IQueryBuilder::PARAM_INT)))
+            ->orderBy('id', 'DESC')->setMaxResults(1);
+        $res = $qb->executeQuery();
+        $h = $res->fetchOne();
+        $res->closeCursor();
+        return $h === false ? null : (string) $h;
+    }
+}

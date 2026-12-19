@@ -20,4 +20,5 @@ jobs:
       - name: Lint every PHP file
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Check appinfo/info.xml is well-formed
-        run: php -r 'exit(simplexml_load_file("appinfo/info.xml") ? 0 : 1);'
+        run: |
+          php -r 'exit(simplexml_load_file("appinfo/info.xml") ? 0 : 1);'

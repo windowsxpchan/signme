@@ -152,6 +152,16 @@ $('#sequential').addEventListener('change', (e) => { state.sequential = e.target
 $('#doc-title').value = cfg.title;
 $('#doc-title').addEventListener('input', markDirty);
 $('#message').value = cfg.message;
+const protect = $('#protect');
+const protectPw = $('#protect-password');
+const syncProtect = () => {
+  $('#protect-box').hidden = !protect.checked;
+  protectPw.placeholder = cfg.protected ? 'Password set (type to change)' : 'Choose a password (6+ characters)';
+};
+protect.checked = !!cfg.protected;
+syncProtect();
+protect.addEventListener('change', () => { syncProtect(); markDirty(); if (protect.checked && !cfg.protected) protectPw.focus(); });
+protectPw.addEventListener('input', markDirty);
 $('#message').addEventListener('input', markDirty);
 
 // ----------------------------------------------------------------- fields
@@ -312,6 +322,8 @@ function payload() {
     title: $('#doc-title').value.trim(),
     message: $('#message').value.trim(),
     sequential: state.sequential,
+    protect: $('#protect').checked,
+    protectPassword: $('#protect').checked ? $('#protect-password').value : '',
     recipients: state.recipients.map((r) => r.userId
       ? { key: r.key, userId: r.userId, order: r.order }
       : { key: r.key, name: r.name.trim(), email: r.email.trim(), order: r.order }),
@@ -324,6 +336,9 @@ async function save() {
   try {
     await postJson(cfg.saveUrl, payload());
     state.dirty = false;
+    cfg.protected = protect.checked;
+    protectPw.value = '';
+    syncProtect();
     $('#save-state').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     return true;
   } catch (err) {

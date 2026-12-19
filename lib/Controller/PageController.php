@@ -7,6 +7,7 @@ use OCA\SignMe\Db\Store;
 use OCA\SignMe\Service\AccessService;
 use OCA\SignMe\Service\AuditService;
 use OCA\SignMe\Service\EnvelopeService;
+use OCA\SignMe\Service\PasswordRequiredException;
 use OCA\SignMe\Service\FileService;
 use OCA\SignMe\Service\NotifyService;
 use OCP\AppFramework\Controller;
@@ -149,7 +150,7 @@ class PageController extends Controller
 
     /** Creates a draft from a PDF in Files (fileId) or an uploaded PDF (file). */
     #[NoAdminRequired]
-    public function create(?int $fileId = null): JSONResponse
+    public function create(?int $fileId = null, ?string $password = null): JSONResponse
     {
         $me = $this->me();
         if (!$this->access->canSend($me)) {
@@ -164,7 +165,7 @@ class PageController extends Controller
                 if ($file->getSize() > FileService::MAX_BYTES) {
                     return $this->fail('Choose a PDF up to 25 MB.');
                 }
-                $env = $this->envelopes->create($me, $file->getContent(), $file->getName(), $file->getId());
+                $env = $this->envelopes->create($me, $file->getContent(), $file->getName(), $file->getId(), $password);
             } else {
                 $up = $this->request->getUploadedFile('file');
                 if (!is_array($up) || ($up['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) {
@@ -173,8 +174,10 @@ class PageController extends Controller
                 if ($up['size'] > FileService::MAX_BYTES) {
                     return $this->fail('Choose a PDF up to 25 MB.');
                 }
-                $env = $this->envelopes->create($me, (string) file_get_contents($up['tmp_name']), basename((string) $up['name']), null);
+                $env = $this->envelopes->create($me, (string) file_get_contents($up['tmp_name']), basename((string) $up['name']), null, $password);
             }
+        } catch (PasswordRequiredException $e) {
+            return new JSONResponse(['ok' => false, 'error' => $e->getMessage(), 'needsPassword' => true, 'wrongPassword' => $e->passwordGiven], Http::STATUS_UNPROCESSABLE_ENTITY);
         } catch (\DomainException $e) {
             return $this->fail($e->getMessage());
         }
@@ -210,6 +213,7 @@ class PageController extends Controller
                 'title' => $env['title'],
                 'message' => (string) $env['message'],
                 'sequential' => (bool) $env['sequential'],
+                'protected' => !empty($env['output_password']),
                 'recipients' => array_map(fn($r) => [
                     'id' => (int) $r['id'], 'userId' => $r['user_id'], 'name' => $r['name'], 'email' => (string) $r['email'], 'order' => (int) $r['routing_order'],
                 ], $recipients),

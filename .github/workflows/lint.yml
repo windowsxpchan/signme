@@ -25,3 +25,5 @@ jobs:
           php -r 'exit(simplexml_load_file("appinfo/info.xml") ? 0 : 1);'
       - name: Digital seal tests
         run: php tests/seal_test.php
+      - name: PDF password tests
+        run: php tests/crypt_test.php

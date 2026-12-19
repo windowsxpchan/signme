@@ -64,7 +64,9 @@ $uid = $env['uid'];
       <dt>Original file</dt><dd><?php p($env['original_name']); ?> · <?php p((string) $env['page_count']); ?> page(s)</dd>
       <dt>Original SHA-256</dt><dd class="mono"><?php p($env['original_sha256']); ?></dd>
       <?php if ($env['final_sha256']): ?><dt>Signed PDF SHA-256</dt><dd class="mono"><?php p($env['final_sha256']); ?></dd><?php endif; ?>
+      <?php if (!empty($env['upload_sha256'])): ?><dt>Uploaded file SHA-256</dt><dd class="mono"><?php p($env['upload_sha256']); ?> <span class="muted">(protected; unlocked for signing)</span></dd><?php endif; ?>
       <dt>Signing order</dt><dd><?php p($env['sequential'] ? 'Sequential' : 'Any order'); ?></dd>
+      <dt>Signed PDF</dt><dd><?php p(!empty($env['output_password']) ? 'Password-protected (AES-256) with the password chosen when sending' : 'Not password-protected'); ?></dd>
       <?php if ((string) $env['message'] !== ''): ?><dt>Message</dt><dd><?php p($env['message']); ?></dd><?php endif; ?>
       <dt>Audit trail</dt><dd><?php p($_['chainOk'] ? '✔ Intact (hash chain verified)' : '✖ The hash chain does not verify. The audit trail may have been altered.'); ?></dd>
     </dl>

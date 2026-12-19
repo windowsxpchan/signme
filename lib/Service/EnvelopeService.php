@@ -5,7 +5,10 @@ namespace OCA\SignMe\Service;
 
 use OCA\SignMe\Db\Store;
 use OCA\SignMe\Pdf\PdfException;
+use OCA\SignMe\Pdf\PdfPasswordException;
 use OCA\SignMe\Pdf\PdfReader;
+use OCA\SignMe\Pdf\PdfWriter;
+use OCP\Security\ICrypto;
 use OCP\IUser;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
@@ -24,6 +27,7 @@ class EnvelopeService
         private Finalizer $finalizer,
         private IUserManager $users,
         private LoggerInterface $logger,
+        private ICrypto $crypto,
     ) {
     }
 
@@ -56,8 +60,12 @@ class EnvelopeService
 
     // ------------------------------------------------------------- create
 
-    /** @throws \DomainException with a message for the user */
-    public function create(IUser $owner, string $bytes, string $fileName, ?int $sourceFileId): array
+    /**
+     * @param string|null $password opens a password-protected PDF; it is used once and never stored
+     * @throws \DomainException with a message for the user
+     * @throws PasswordRequiredException when the PDF is protected and $password does not open it
+     */
+    public function create(IUser $owner, string $bytes, string $fileName, ?int $sourceFileId, ?string $password = null): array
     {
         if ($bytes === '' || strlen($bytes) > FileService::MAX_BYTES) {
             throw new \DomainException('Choose a PDF up to 25 MB.');
@@ -65,8 +73,19 @@ class EnvelopeService
         if (!str_starts_with(ltrim(substr($bytes, 0, 1024)), '%PDF-') && !str_contains(substr($bytes, 0, 1024), '%PDF-')) {
             throw new \DomainException('That file is not a PDF.');
         }
+        $upload = $bytes;
+        $unlocked = null;
         try {
-            $pages = count((new PdfReader($bytes))->pages());
+            $reader = new PdfReader($bytes, $password);
+            if ($reader->isEncrypted()) {
+                // Work on an unlocked copy: signers' browsers and the stamper need plain PDF.
+                $unlocked = $password !== null && $password !== '' && !$this->opensWithoutPassword($bytes) ? 'password' : 'restrictions';
+                $bytes = PdfWriter::rewrite($reader);
+                $reader = new PdfReader($bytes);
+            }
+            $pages = count($reader->pages());
+        } catch (PdfPasswordException $e) {
+            throw new PasswordRequiredException($e->passwordGiven);
         } catch (PdfException $e) {
             throw new \DomainException('This PDF could not be processed: ' . $e->getMessage());
         }
@@ -85,13 +104,37 @@ class EnvelopeService
             'sequential' => 0,
             'original_name' => mb_substr($fileName, 0, 250),
             'original_sha256' => hash('sha256', $bytes),
+            'upload_sha256' => $unlocked !== null ? hash('sha256', $upload) : null,
             'page_count' => $pages,
             'source_file_id' => $sourceFileId,
             'created_at' => Util::now(),
         ]);
         $this->audit->log($id, null, 'created', sprintf('Envelope created by %s from "%s" (%d page%s). SHA-256: %s',
-            $owner->getDisplayName() . ' (Nextcloud user ' . $owner->getUID() . ')', $fileName, $pages, $pages === 1 ? '' : 's', hash('sha256', $bytes)));
+            $owner->getDisplayName() . ' (Nextcloud user ' . $owner->getUID() . ')', $fileName, $pages, $pages === 1 ? '' : 's', hash('sha256', $upload)));
+        if ($unlocked !== null) {
+            $this->audit->log($id, null, 'unlocked', ($unlocked === 'password'
+                ? 'The uploaded PDF was password-protected. The sender entered its password (which is not stored) and SignMe made an unlocked working copy.'
+                : 'The uploaded PDF had editing restrictions. SignMe made an unrestricted working copy so it can be signed.')
+                . ' Working copy SHA-256: ' . hash('sha256', $bytes));
+        }
         return $this->store->envelope($id);
+    }
+
+    private function opensWithoutPassword(string $bytes): bool
+    {
+        try {
+            new PdfReader($bytes);
+            return true;
+        } catch (PdfException) {
+            return false;
+        }
+    }
+
+    /** The password that protects the finished PDF, or null when it is not protected. */
+    public function outputPassword(array $env): ?string
+    {
+        if (empty($env['output_password'])) return null;
+        return $this->crypto->decrypt((string) $env['output_password']);
     }
 
     /**
@@ -115,6 +158,20 @@ class EnvelopeService
         }
         if (mb_strlen($message) > 2000) {
             throw new \DomainException('The message is too long.');
+        }
+        // Password protection of the signed PDF: keep the stored password when none is retyped.
+        $protect = !empty($in['protect']);
+        $newPassword = (string) ($in['protectPassword'] ?? '');
+        $outputPassword = $env['output_password'] ?? null;
+        if (!$protect) {
+            $outputPassword = null;
+        } elseif ($newPassword !== '') {
+            if (strlen($newPassword) < 6 || strlen($newPassword) > 127) {
+                throw new \DomainException('Choose a password for the signed PDF of 6 to 127 characters.');
+            }
+            $outputPassword = $this->crypto->encrypt($newPassword);
+        } elseif (empty($outputPassword)) {
+            throw new \DomainException('Enter a password for the signed PDF, or turn off password protection.');
         }
         if (count($recipients) > 50) {
             throw new \DomainException('Up to 50 recipients are supported.');
@@ -199,6 +256,7 @@ class EnvelopeService
             }
             $this->store->update(Store::E, (int) $env['id'], [
                 'title' => $title, 'message' => $message, 'sequential' => !empty($in['sequential']) ? 1 : 0,
+                'output_password' => $outputPassword,
             ]);
             $db->commit();
         } catch (\Throwable $e) {
@@ -227,7 +285,8 @@ class EnvelopeService
             throw new \DomainException('This envelope has already been sent.');
         }
         $names = implode(', ', array_map([self::class, 'who'], $recips));
-        $this->audit->log((int) $env['id'], null, 'sent', 'Sent for signature to ' . $names . ($env['sequential'] ? ' (in signing order)' : ''));
+        $this->audit->log((int) $env['id'], null, 'sent', 'Sent for signature to ' . $names . ($env['sequential'] ? ' (in signing order)' : '')
+            . (!empty($env['output_password']) ? '. The signed PDF will be password-protected.' : ''));
         $env = $this->store->envelope((int) $env['id']);
         $this->notify->activity($env['owner_uid'], $env['owner_uid'], 'envelope_sent', ['title' => $env['title'], 'count' => count($recips)], $env);
         $this->routeNext((int) $env['id']);
@@ -449,7 +508,8 @@ class EnvelopeService
             $hash = hash('sha256', $pdf);
             $this->files->put($env['uid'], 'signed', $pdf);
             $this->store->update(Store::E, $envId, ['final_sha256' => $hash]);
-            $this->audit->log($envId, null, 'sealed', "Signed PDF with certificate of completion generated. SHA-256: $hash");
+            $this->audit->log($envId, null, 'sealed', "Signed PDF with certificate of completion generated"
+                . (!empty($env['output_password']) ? ' and password-protected (AES-256)' : '') . ". SHA-256: $hash");
             if ($this->finalizer->lastSeal !== null) {
                 $s = $this->finalizer->lastSeal;
                 $this->audit->log($envId, null, 'digitally_sealed', "PDF digitally sealed by \"{$s['subject']}\". Certificate SHA-256 fingerprint: {$s['fingerprint']}");
@@ -466,6 +526,9 @@ class EnvelopeService
         $owner = $this->owner($env);
         $name = FileService::signedName((string) $env['title']);
         $recips = $this->recipients($envId);
+        $pw = !empty($env['output_password']) ? ' The PDF is password-protected: ' : '';
+        $pwOwner = $pw !== '' ? $pw . 'open it with the password you chose when you sent it.' : '';
+        $pwOthers = $pw !== '' ? $pw . "ask {$owner['name']} for the password." : '';
 
         // Copies in Files: next to the original for the sender, "Signed documents" for signers.
         if (!$env['signed_file_id']) {
@@ -487,7 +550,7 @@ class EnvelopeService
         $this->notify->notify($owner['uid'], 'completed', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
         $this->notify->activity($owner['uid'], null, 'envelope_completed', ['title' => $env['title']], $env);
         $this->notify->tryMail($owner['email'], $owner['name'], "Completed: {$env['title']}",
-            "All recipients have signed \"{$env['title']}\". The signed document and its certificate of completion are saved in your Files.", $view, 'View envelope');
+            "All recipients have signed \"{$env['title']}\". The signed document and its certificate of completion are saved in your Files." . $pwOwner, $view, 'View envelope');
 
         foreach ($recips as $r) {
             if (!empty($r['user_id'])) {
@@ -497,14 +560,14 @@ class EnvelopeService
                 $this->notify->notify($r['user_id'], 'completed', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
                 $this->notify->activity($r['user_id'], null, 'envelope_completed', ['title' => $env['title']], $env);
                 $this->notify->tryMail($r['email'], $r['name'], "Completed: {$env['title']}",
-                    "Everyone has signed \"{$env['title']}\". A copy is in your Files, in \"" . FileService::SIGNED_FOLDER . '".', $view, 'View envelope');
+                    "Everyone has signed \"{$env['title']}\". A copy is in your Files, in \"" . FileService::SIGNED_FOLDER . '".' . $pwOthers, $view, 'View envelope');
                 continue;
             }
             $dl = Util::randomId(24);
             $this->store->update(Store::R, (int) $r['id'], ['download_token_hash' => hash('sha256', $dl)]);
             try {
                 $this->notify->mail($r['email'], $r['name'], "Completed: {$env['title']}",
-                    "Everyone has signed \"{$env['title']}\". You can download the completed document, including its certificate of completion, below.",
+                    "Everyone has signed \"{$env['title']}\". You can download the completed document, including its certificate of completion, below." . $pwOthers,
                     $this->notify->url('sign.download', ['token' => $dl]), 'Download signed PDF');
             } catch (\Throwable $e) {
                 $this->audit->log($envId, (int) $r['id'], 'email_failed', "Could not email {$r['email']}: " . $e->getMessage());

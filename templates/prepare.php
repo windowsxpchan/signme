@@ -38,6 +38,14 @@ use OCA\SignMe\Service\View;
     </div>
 
     <div class="side-section">
+      <label class="check"><input type="checkbox" id="protect"> Password-protect the signed PDF</label>
+      <div id="protect-box" class="protect-box" hidden>
+        <input type="password" id="protect-password" maxlength="127" autocomplete="new-password" aria-label="Password for the signed PDF">
+        <p class="muted small">Everyone needs this password to open the signed PDF, including you. Share it with the signers yourself, for example by phone. SignMe can't show it again.</p>
+      </div>
+    </div>
+
+    <div class="side-section">
       <label class="small-label">Message to recipients <span class="muted">(optional)</span><textarea id="message" rows="3" maxlength="2000" placeholder="Please review and sign at your earliest convenience."></textarea></label>
     </div>
 

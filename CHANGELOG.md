@@ -6,6 +6,9 @@
 - A self-signed seal certificate is created automatically. Admins can upload their own `.p12`/`.pfx` certificate or turn sealing off under *Administration settings → SignMe → Digital seal*.
 - The certificate of completion and the audit trail record the seal certificate's fingerprint.
 - *Verify signature* and the Verify page now also check the digital seal, including on PDFs from other sources.
+- **Password-protected PDFs.** Senders can request signatures on PDFs protected with RC4, AES-128 or AES-256: SignMe asks for the password once, doesn't store it, and works on an unlocked copy. PDFs that only restrict editing open without a password.
+- **Protect the signed PDF.** A new option when preparing an envelope locks the finished PDF with a password chosen by the sender (AES-256). Emails and the signing page tell signers to ask the sender for it, and the digital seal still covers the whole file.
+- Verify recognises the protected upload as well as the unlocked working copy.
 
 ## 1.0.0 – 2026-12-19
 

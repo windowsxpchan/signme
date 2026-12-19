@@ -24,12 +24,17 @@ final class PdfStamper
     /** @var array{signer: callable(string): string, name: string, reason: string, reserve: int}|null */
     private ?array $sig = null;
 
-    /** Fixed-width stand-in for the signature's /ByteRange, patched once the file length is known. */
-    private const BYTE_RANGE_PLACEHOLDER = '/ByteRange [0 ********** ********** **********]';
+    /**
+     * Fixed-width stand-in for the signature's /ByteRange, patched once the file length is known.
+     * It is valid PDF and serializes back to the same text, so it survives PdfWriter::rewrite().
+     */
+    private const BYTE_RANGE_PLACEHOLDER = '/ByteRange [0 1000000000 1000000000 1000000000]';
+    public const SIGNATURE_RESERVE = 16384;
 
     public function __construct(string $pdf)
     {
         $this->reader = new PdfReader($pdf);
+        if ($this->reader->isEncrypted()) throw new PdfException('Unlock the PDF before changing it');
         $size = $this->reader->trailer->get('Size');
         $this->next = max(is_int($size) ? $size : 0, $this->reader->maxObjectNumber() + 1);
     }
@@ -61,7 +66,7 @@ final class PdfStamper
      *
      * @param callable(string): string $signer returns a DER-encoded detached CMS signature of the bytes it is given
      */
-    public function sign(callable $signer, string $name, string $reason, int $reserve = 16384): void
+    public function sign(callable $signer, string $name, string $reason, int $reserve = self::SIGNATURE_RESERVE): void
     {
         $this->sig = ['signer' => $signer, 'name' => $name, 'reason' => $reason, 'reserve' => $reserve];
     }
@@ -228,13 +233,21 @@ final class PdfStamper
     public function output(): string
     {
         $buf = $this->assemble();
-        return $this->sig === null ? $buf : $this->applySignature($buf);
+        return $this->sig === null ? $buf : self::fillSignature($buf, $this->sig['signer'], $this->sig['reserve']);
     }
 
-    /** Fills in /ByteRange, signs everything outside /Contents and writes the signature into it. */
-    private function applySignature(string $buf): string
+    /** The document with an empty signature placeholder, for when the file is rewritten (e.g. encrypted) before signing. */
+    public function outputUnsigned(): string
     {
-        $reserve = $this->sig['reserve'];
+        return $this->assemble();
+    }
+
+    /**
+     * Fills in /ByteRange, signs everything outside /Contents and writes the signature into it.
+     * @param callable(string): string $signer
+     */
+    public static function fillSignature(string $buf, callable $signer, int $reserve = self::SIGNATURE_RESERVE): string
+    {
         $hole = '<' . str_repeat('0', $reserve * 2) . '>';
         $a = strrpos($buf, $hole);
         $p = strrpos($buf, self::BYTE_RANGE_PLACEHOLDER);
@@ -243,7 +256,7 @@ final class PdfStamper
         $range = sprintf('/ByteRange [0 %d %d %d]', $a, $b, strlen($buf) - $b);
         $buf = substr_replace($buf, str_pad($range, strlen(self::BYTE_RANGE_PLACEHOLDER)), $p, strlen(self::BYTE_RANGE_PLACEHOLDER));
 
-        $der = ($this->sig['signer'])(substr($buf, 0, $a) . substr($buf, $b));
+        $der = $signer(substr($buf, 0, $a) . substr($buf, $b));
         $hex = bin2hex($der);
         if ($der === '' || strlen($hex) > $reserve * 2) throw new PdfException('Signature is empty or larger than the space reserved for it');
         return substr_replace($buf, '<' . str_pad($hex, $reserve * 2, '0') . '>', $a, strlen($hole));

@@ -57,7 +57,7 @@ class VerifyService
                 'chainOk' => $this->audit->verify((int) $env['id']),
             ];
         }
-        $env = $this->store->envelopeByHash('original_sha256', $hash);
+        $env = $this->store->envelopeByHash('original_sha256', $hash) ?? $this->store->envelopeByHash('upload_sha256', $hash);
         if ($env && $env['status'] !== 'draft') {
             return ['result' => 'original', 'sha256' => $hash, 'envelope' => $env, 'owner' => $this->envelopes->owner($env)];
         }

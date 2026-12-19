@@ -21,8 +21,12 @@ final class PdfReader
     public int $startxref = 0;
     public bool $xrefIsStream = false;
     public bool $repaired = false;
+    /** Set when the file is encrypted and was opened with a password. Strings and streams are returned decrypted. */
+    public ?PdfCrypt $crypt = null;
+    private ?int $encryptNum = null;
 
-    public function __construct(public readonly string $data)
+    /** @throws PdfPasswordException when the file is encrypted and $password does not open it */
+    public function __construct(public readonly string $data, ?string $password = null)
     {
         $hdr = strpos(substr($data, 0, 1024), '%PDF-');
         if ($hdr === false) throw new PdfException('This file is not a PDF.');
@@ -30,14 +34,64 @@ final class PdfReader
 
         try {
             $this->loadXref();
+            $this->unlock($password);
             $this->assertUsable();
+        } catch (PdfPasswordException $e) {
+            throw $e;
         } catch (PdfException) {
             $this->repair();
+            $this->unlock($password);
             $this->assertUsable();
         }
-        if ($this->trailer->has('Encrypt')) {
-            throw new PdfException('Password-protected or encrypted PDFs are not supported. Remove the protection and upload again.');
+    }
+
+    public function isEncrypted(): bool
+    {
+        return $this->trailer->has('Encrypt');
+    }
+
+    private function unlock(?string $password): void
+    {
+        $this->crypt = null;
+        $ref = $this->trailer->get('Encrypt');
+        if ($ref === null) return;
+        $this->encryptNum = $ref instanceof PdfRef ? $ref->num : null;
+        $enc = $this->resolve($ref);
+        if (!$enc instanceof PdfDict) throw new PdfException('Damaged encryption dictionary');
+        $id = $this->resolve($this->trailer->get('ID'));
+        $id0 = is_array($id) && ($id[0] ?? null) instanceof PdfString ? $id[0]->value : '';
+        // Files protected only against editing open with an empty password.
+        $crypt = PdfCrypt::open($enc, $id0, '') ?? ($password !== null && $password !== '' ? PdfCrypt::open($enc, $id0, $password) : null);
+        if ($crypt === null) throw new PdfPasswordException($password !== null && $password !== '');
+        $this->crypt = $crypt;
+        // Anything read before the key was known is still encrypted.
+        $keep = $this->encryptNum !== null && array_key_exists($this->encryptNum, $this->cache) ? [$this->encryptNum => $this->cache[$this->encryptNum]] : [];
+        $this->cache = $keep;
+        $this->objStms = [];
+        $this->pageList = null;
+    }
+
+    private function decryptValue(mixed $v, int $num, int $gen): mixed
+    {
+        if ($v instanceof PdfString) return new PdfString($this->crypt->decryptString($v->value, $num, $gen), $v->hex);
+        if (is_array($v)) return array_map(fn($x) => $this->decryptValue($x, $num, $gen), $v);
+        if ($v instanceof PdfDict) {
+            $out = new PdfDict();
+            $isSig = $v->name('Type') === 'Sig' || $v->name('Type') === 'DocTimeStamp';
+            foreach ($v->e as $k => $x) {
+                // A signature's /Contents is never encrypted.
+                $out->e[$k] = ($isSig && $k === 'Contents') ? $x : $this->decryptValue($x, $num, $gen);
+            }
+            return $out;
         }
+        if ($v instanceof PdfStream) {
+            $type = $v->dict->name('Type');
+            if ($type === 'XRef') return $v;
+            $dict = $this->decryptValue($v->dict, $num, $gen);
+            if ($type === 'Metadata' && !$this->crypt->encryptMetadata) return new PdfStream($dict, $v->data);
+            return new PdfStream($dict, $this->crypt->decryptStream($v->data, $num, $gen));
+        }
+        return $v;
     }
 
     private function assertUsable(): void
@@ -254,6 +308,9 @@ final class PdfReader
         try {
             if ($entry[0] === 1) {
                 $value = $this->parseAt($entry[1], $num);
+                if ($this->crypt !== null && $num !== $this->encryptNum) {
+                    $value = $this->decryptValue($value, $num, $entry[2]);
+                }
             } else {
                 [$data, $offsets, $first] = $this->loadObjStm($entry[1]);
                 if (!isset($offsets[$num])) throw new PdfException("Object $num missing from object stream");
@@ -323,6 +380,20 @@ final class PdfReader
         $out = [];
         foreach ($this->xref as $num => $e) if ($e[0] === 1) $out[$num] = [$e[1], $e[2]];
         return $out;
+    }
+
+    /** @return array<int, int> num => generation, for every object in use */
+    public function objectNumbers(): array
+    {
+        $out = [];
+        foreach ($this->xref as $num => $e) $out[$num] = $e[0] === 1 ? $e[2] : 0;
+        ksort($out);
+        return $out;
+    }
+
+    public function encryptObjectNumber(): ?int
+    {
+        return $this->encryptNum;
     }
 
     /** @return int[] */

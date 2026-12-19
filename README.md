@@ -41,6 +41,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 | 👥 Users and groups | **Your existing Nextcloud accounts** | Separate accounts to manage |
 | 🧩 Integration | **Files, notifications, activity, dashboard, search** | Plug-ins and connectors |
 | 🔏 Digital seal | **Certificate-based PDF signature, your own certificate or a generated one** | Vendor's certificate |
+| 🔑 Password-protected PDFs | **Open protected PDFs, lock signed copies with AES-256** | Varies by plan |
 
 ## 🚀 Features
 
@@ -52,6 +53,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **📄 Signed copies land in Files.** The finished PDF is saved next to the original and in each signer's *Signed documents* folder. Outside signers get a download link by email.
 - **🧾 Certificate of completion.** Every signed PDF ends with pages listing the signers, their signatures and the full audit trail.
 - **🔏 Digitally sealed PDFs.** Finished documents carry a certificate-based PDF signature. Adobe Acrobat Reader and other readers show who sealed it and flag any later change. Use a generated certificate out of the box, or upload your own `.p12` from a trusted provider.
+- **🔑 Password-protected PDFs.** Request signatures on PDFs that are locked with a password (RC4, AES-128 or AES-256): SignMe asks for it once and doesn't store it. Senders can also lock the signed PDF with a password of their choice (AES-256), and the digital seal still checks out.
 - **🔐 Tamper-evident audit trail.** Every event is recorded with time and IP address, in a SHA-256 hash chain that shows if anything was altered.
 - **✅ Verify any copy.** Check that a PDF is an unmodified completed document, from Files or from a public verification page.
 - **🔔 Fully integrated.** Notifications, activity stream, emails, a Dashboard widget and unified search.
@@ -119,6 +121,8 @@ The originals and signed PDFs that SignMe relies on are kept in the app's own st
 - Every action is written to an append-only audit trail where each entry hashes the one before it.
 - Signed PDFs are fingerprinted with SHA-256 for later verification and sealed with a PDF digital signature (PAdES-compatible `adbe.pkcs7.detached`, RSA with SHA-256) covering the whole file.
 - The seal's private key is stored encrypted with your Nextcloud's secret.
+- The password of a protected upload is used once to make an unlocked working copy and is never stored. The audit trail records the fingerprints of both files.
+- A password chosen to protect the signed PDF is stored encrypted with your Nextcloud's secret until the envelope is finished, and never sent back to a browser. Nobody holds the PDF's owner password, so the "no changes" restriction can't be lifted with it.
 - All pages run under Nextcloud's strict content security policy. Nothing is loaded from other sites.
 
 Found a security issue? Please open a private [security advisory](https://github.com/windowsxpchan/signme/security/advisories/new) rather than a public issue.
@@ -158,11 +162,11 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 - [ ] Templates for documents you send often
 - [ ] Translations
 - [ ] Scheduled reminders
-- [ ] Password-protected PDF support
+- [x] Password-protected PDFs: open protected uploads, protect signed copies (1.1.0)
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome. The code is plain PHP and ES modules with no build step: link the folder into `apps/signme` of a test Nextcloud and start hacking. Please run `php -l` on changed files and `php tests/seal_test.php` before opening a pull request. CI does the same.
+Issues and pull requests are welcome. The code is plain PHP and ES modules with no build step: link the folder into `apps/signme` of a test Nextcloud and start hacking. Please run `php -l` on changed files , `php tests/seal_test.php` and `php tests/crypt_test.php` before opening a pull request. CI does the same.
 
 ## 📄 License
 

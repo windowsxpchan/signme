@@ -71,7 +71,9 @@ export async function postJson(url, body) {
   let data = {};
   try { data = await res.json(); } catch { /* non-JSON error page */ }
   if (!res.ok || !data.ok) {
-    throw new Error(data.error || data.message || `Request failed (${res.status})`);
+    const err = new Error(data.error || data.message || `Request failed (${res.status})`);
+    err.data = data;
+    throw err;
   }
   return data;
 }

@@ -254,3 +254,11 @@ body.signme-placing .signme .field-layer { cursor: crosshair; }
 #signme-seal .seal-info .mono { word-break: break-all; }
 #signme-seal .seal-upload { max-width: 420px; }
 #signme-seal h4 { margin-top: 18px; font-weight: bold; }
+
+/* Password-protected PDFs */
+.signme .pw-form p { margin: 0 0 8px; }
+.signme .pw-form .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.signme .pw-form input[type=password] { flex: 1 1 220px; max-width: 320px; margin: 0; }
+.signme .protect-box { margin-top: 6px; }
+.signme .protect-box input { width: 100%; margin: 0 0 4px; }
+.signme .protect-box p { margin: 0; }

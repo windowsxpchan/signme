@@ -5,7 +5,8 @@ $owner = $_['owner'];
 $public = !empty($_['public']);
 $states = [
     'signed' => ['✅', 'All done!', 'You have signed "' . $env['title'] . '". ' . ($public ? 'We will email you a copy once everyone has signed.' : 'You will be notified when everyone has signed, and a copy will be saved to your Files.')],
-    'completed' => ['✅', 'Completed', 'Everyone has signed "' . $env['title'] . '".' . ($public ? ' Check your email for the download link.' : ' A copy is in your Files, in "Signed documents".')],
+    'completed' => ['✅', 'Completed', 'Everyone has signed "' . $env['title'] . '".' . ($public ? ' Check your email for the download link.' : ' A copy is in your Files, in "Signed documents".')
+        . (!empty($env['output_password']) ? ' The signed PDF is password-protected: ask the sender for the password.' : '')],
     'declined' => ['⛔', 'Declined', 'Signing of "' . $env['title'] . '" was declined, so the envelope was cancelled.'],
     'voided' => ['⛔', 'Voided', $owner['name'] . ' has voided "' . $env['title'] . '". No further action is needed.'],
     'waiting' => ['⏳', 'Not your turn yet', 'This document is signed in order. You will be notified when it is your turn to sign "' . $env['title'] . '".'],

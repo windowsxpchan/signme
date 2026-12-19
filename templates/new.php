@@ -8,6 +8,15 @@ $u = $_['urls'];
 <div class="signme-page">
   <div class="page-head"><h2>Request signatures</h2><a class="btn" href="<?php p($u->linkToRoute('signme.page.index', ['view' => 'sent'])); ?>">Cancel</a></div>
   <div id="new-status" class="flash" hidden></div>
+  <form id="pdf-password" class="flash info pw-form" hidden autocomplete="off">
+    <p><b>This PDF is password-protected.</b> Enter its password to continue. SignMe uses it once to make an unlocked working copy for signing and does not store it.</p>
+    <div class="row">
+      <input type="password" id="pdf-password-input" placeholder="PDF password" aria-label="PDF password" maxlength="127" required>
+      <button type="submit" class="btn primary">Unlock</button>
+      <button type="button" class="btn" id="pdf-password-cancel">Cancel</button>
+    </div>
+    <p class="muted small" id="pdf-password-msg" hidden></p>
+  </form>
   <div class="choose">
     <div class="card">
       <h3>Choose a PDF from your Files</h3>

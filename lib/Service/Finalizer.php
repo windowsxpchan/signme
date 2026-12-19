@@ -5,7 +5,11 @@ namespace OCA\SignMe\Service;
 
 use OCA\SignMe\Db\Store;
 use OCA\SignMe\Pdf\PdfCanvas;
+use OCA\SignMe\Pdf\PdfCrypt;
+use OCA\SignMe\Pdf\PdfReader;
 use OCA\SignMe\Pdf\PdfStamper;
+use OCA\SignMe\Pdf\PdfWriter;
+use OCP\Security\ICrypto;
 use Psr\Log\LoggerInterface;
 use OCP\IURLGenerator;
 
@@ -14,7 +18,7 @@ class Finalizer
 {
     private const APP = "SignMe";
 
-    public function __construct(private Store $store, private FileService $files, private AuditService $audit, private IURLGenerator $urls, private SealService $seal, private LoggerInterface $logger)
+    public function __construct(private Store $store, private FileService $files, private AuditService $audit, private IURLGenerator $urls, private SealService $seal, private LoggerInterface $logger, private ICrypto $crypto)
     {
     }
 
@@ -77,7 +81,13 @@ class Finalizer
         if ($seal !== null) {
             $st->sign($seal['sign'], $seal['name'], 'Signed by all parties with ' . self::APP . '. Any later change to this PDF breaks this seal.');
         }
-        return $st->output();
+        $pdf = $st->outputUnsigned();
+        if (!empty($env['output_password'])) {
+            // A fresh, AES-256 protected copy. Nobody holds the owner password, so the restrictions stay.
+            [$crypt, $dict] = PdfCrypt::create($this->crypto->decrypt((string) $env['output_password']), random_bytes(32));
+            $pdf = PdfWriter::rewrite(new PdfReader($pdf), $crypt, $dict);
+        }
+        return $seal !== null ? PdfStamper::fillSignature($pdf, $seal['sign']) : $pdf;
     }
 
     private static function drawField(PdfCanvas $c, array $f, ?array $r, array $env, float $x, float $y, float $w, float $h): void
@@ -233,7 +243,11 @@ class Finalizer
         $heading('Integrity');
         $last = end($events);
         $notes = [
-            'The pages before this certificate are the original document, byte-for-byte, with signer input appended as an incremental PDF update.',
+            empty($env['upload_sha256']) && empty($env['output_password'])
+                ? 'The pages before this certificate are the original document, byte-for-byte, with signer input appended as an incremental PDF update.'
+                : 'The pages before this certificate are the original document with signer input added.'
+                  . (!empty($env['upload_sha256']) ? ' The upload was password-protected or restricted (SHA-256 ' . $env['upload_sha256'] . '); the sender unlocked it and the original SHA-256 above is of the unlocked copy.' : '')
+                  . (!empty($env['output_password']) ? ' This copy is password-protected with AES-256 at the sender\'s request; changes to it are not permitted.' : ''),
             'The audit trail is hash-chained with SHA-256: each event commits to the previous one. Chain head: ' . ($last['hash'] ?? '—'),
             'To check that this file has not been altered since signing, upload it at ' . $this->urls->linkToRouteAbsolute('signme.verify.form') . ' or compare its SHA-256 with the value shown on the envelope page.',
             $seal === null

@@ -100,7 +100,7 @@ class Store
 
     public function envelopeByHash(string $column, string $hash): ?array
     {
-        return in_array($column, ['final_sha256', 'original_sha256'], true) ? $this->one(self::E, [$column => $hash]) : null;
+        return in_array($column, ['final_sha256', 'original_sha256', 'upload_sha256'], true) ? $this->one(self::E, [$column => $hash]) : null;
     }
 
     /**

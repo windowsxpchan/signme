@@ -21,6 +21,7 @@ $public = !empty($_['public']);
           <?php foreach ($res['recipients'] as $r): ?><dt>Signer</dt><dd><?php p($r['name']); ?> · signed <?php p(Util::fmtTime($r['signed_at'])); ?></dd><?php endforeach; ?>
           <dt>Envelope ID</dt><dd class="mono"><?php p($e['uid']); ?></dd>
           <dt>Audit trail</dt><dd><?php p($res['chainOk'] ? '✔ Intact' : '✖ Integrity check failed'); ?></dd>
+          <dt>Digital seal</dt><dd><?php p($res['seal'] ? ($res['seal']['ok'] ? '✔ ' : '✖ ') . $res['seal']['text'] : 'None (sealing was off when this document was completed)'); ?></dd>
         </dl>
       <?php elseif ($res['result'] === 'original'): ?>
         <h3>Unsigned original</h3>
@@ -28,6 +29,7 @@ $public = !empty($_['public']);
       <?php else: ?>
         <h3>✖ No match</h3>
         <p>This file is not a completed document from this Nextcloud, or it has been changed after signing (even re-saving a PDF changes it).</p>
+        <?php if ($res['seal']): ?><p><b>Digital signature found:</b> <?php p($res['seal']['text']); ?></p><?php endif; ?>
       <?php endif; ?>
       <p class="mono muted"><?php p(($_['fileName'] ?? '') . ' · SHA-256 ' . $res['sha256']); ?></p>
     </div>

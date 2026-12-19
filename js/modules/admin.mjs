@@ -1,4 +1,4 @@
-import { postJson } from './pdfview.mjs';
+import { postJson, requestToken } from './pdfview.mjs';
 
 const form = document.getElementById('signme-admin-form');
 const msg = document.getElementById('signme-admin-msg');
@@ -15,5 +15,57 @@ form.addEventListener('submit', async (e) => {
     msg.textContent = 'Saved';
   } catch (err) {
     msg.textContent = err.message;
+  }
+});
+
+// Digital seal
+const seal = document.getElementById('signme-seal');
+const sealMsg = document.getElementById('signme-seal-msg');
+const showInfo = (data) => {
+  const box = document.getElementById('signme-seal-info');
+  const i = data.info;
+  box.hidden = !i;
+  if (i) {
+    box.querySelector('[data-k="subject"]').textContent = i.subject;
+    box.querySelector('[data-k="issuer"]').textContent = i.issuer;
+    box.querySelector('[data-k="valid"]').textContent = `${i.validFrom} to ${i.validTo}`;
+    box.querySelector('[data-k="fingerprint"]').textContent = i.fingerprint;
+  }
+  for (const r of seal.querySelectorAll('input[name="seal-mode"]')) r.checked = r.value === data.mode;
+  if (data.mode === 'custom') seal.querySelector('input[value="custom"]').disabled = false;
+  document.getElementById('signme-seal-self').hidden = data.mode !== 'self';
+};
+const setMode = async (mode, regenerate = false) => {
+  sealMsg.textContent = mode === 'self' ? 'Working… (creating a certificate can take a few seconds)' : 'Saving…';
+  try {
+    showInfo(await postJson(seal.dataset.modeUrl, { mode, regenerate }));
+    sealMsg.textContent = regenerate ? 'New certificate created' : 'Saved';
+  } catch (err) {
+    sealMsg.textContent = err.message;
+  }
+};
+seal.addEventListener('change', (e) => {
+  if (e.target.name === 'seal-mode') setMode(e.target.value);
+});
+document.getElementById('signme-seal-regen').addEventListener('click', () => {
+  if (confirm('Create a new self-signed certificate? New documents will be sealed with it.')) setMode('self', true);
+});
+document.getElementById('signme-seal-upload').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  sealMsg.textContent = 'Uploading…';
+  try {
+    const res = await fetch(seal.dataset.uploadUrl, {
+      method: 'POST',
+      headers: { Accept: 'application/json', requesttoken: requestToken() },
+      body: new FormData(e.target),
+      credentials: 'same-origin',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    showInfo(data);
+    e.target.reset();
+    sealMsg.textContent = 'Certificate uploaded and in use';
+  } catch (err) {
+    sealMsg.textContent = err.message;
   }
 });

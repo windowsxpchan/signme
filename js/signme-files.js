@@ -63,6 +63,7 @@
         } else {
           body = '<h2 class="err">✖ No match</h2><p>This file is not a completed SignMe document, or it has been changed after signing.</p>';
         }
+        if (d.seal) body += '<p class="' + (d.seal.ok ? 'ok' : 'err') + '">' + (d.seal.ok ? '✔ ' : '✖ ') + esc(d.seal.text) + '</p>';
         body += '<p class="mono">SHA-256 ' + esc(d.sha256) + '</p>';
         if (d.url) body += '<p><a href="' + esc(d.url) + '">Open the envelope</a></p>';
         card.innerHTML = body + '<div class="signme-files-actions"><button type="button" class="signme-files-close">Close</button></div>';

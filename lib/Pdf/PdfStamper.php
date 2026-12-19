@@ -21,6 +21,11 @@ final class PdfStamper
     /** @var list<PdfCanvas> */
     private array $newPages = [];
     private bool $built = false;
+    /** @var array{signer: callable(string): string, name: string, reason: string, reserve: int}|null */
+    private ?array $sig = null;
+
+    /** Fixed-width stand-in for the signature's /ByteRange, patched once the file length is known. */
+    private const BYTE_RANGE_PLACEHOLDER = '/ByteRange [0 ********** ********** **********]';
 
     public function __construct(string $pdf)
     {
@@ -48,6 +53,22 @@ final class PdfStamper
     public function appendPage(float $width = 612, float $height = 792): PdfCanvas
     {
         return $this->newPages[] = new PdfCanvas($width, $height);
+    }
+
+    /**
+     * Seal the output with a PDF digital signature (adbe.pkcs7.detached) covering the whole file.
+     * The signature field is placed, invisibly, on the first appended page.
+     *
+     * @param callable(string): string $signer returns a DER-encoded detached CMS signature of the bytes it is given
+     */
+    public function sign(callable $signer, string $name, string $reason, int $reserve = 16384): void
+    {
+        $this->sig = ['signer' => $signer, 'name' => $name, 'reason' => $reason, 'reserve' => $reserve];
+    }
+
+    private function reserve(): PdfRef
+    {
+        return new PdfRef($this->next++);
     }
 
     private function add(string $body): PdfRef
@@ -128,9 +149,10 @@ final class PdfStamper
             if (!$pagesNode instanceof PdfDict) throw new PdfException('Invalid page tree');
             $kids = $this->reader->resolve($pagesNode->get('Kids'));
             $kids = is_array($kids) ? $kids : [];
-            foreach ($this->newPages as $canvas) {
+            foreach ($this->newPages as $k => $canvas) {
                 $box = [0, 0, $canvas->width, $canvas->height];
                 $content = $this->addStream($canvas->ops);
+                $pageRef = $this->reserve();
                 $page = new PdfDict([
                     'Type' => new PdfName('Page'),
                     'Parent' => $pagesRef,
@@ -140,12 +162,20 @@ final class PdfStamper
                     'Resources' => new PdfDict(['Font' => $this->fontDict($canvas)]),
                     'Contents' => $content,
                 ]);
-                $kids[] = $this->add(Pdf::serialize($page));
+                if ($k === 0 && $this->sig !== null) {
+                    $page->set('Annots', [$this->signatureField($pageRef)]);
+                }
+                $this->out[$pageRef->num] = [0, Pdf::serialize($page)];
+                $kids[] = $pageRef;
             }
             $node = new PdfDict($pagesNode->e);
             $node->set('Kids', $kids);
             $node->set('Count', (int) $this->reader->resolve($pagesNode->get('Count')) + count($this->newPages));
             $this->out[$pagesRef->num] = [$pagesRef->gen, Pdf::serialize($node)];
+        }
+
+        if ($this->sig !== null && !$this->newPages) {
+            throw new PdfException('A signed document needs at least one appended page');
         }
 
         // A repaired file gets a full xref table, so objects that lived in object streams are re-emitted.
@@ -156,7 +186,70 @@ final class PdfStamper
         }
     }
 
+    /** Signature dictionary + invisible signature widget, and the AcroForm entry in the catalog. */
+    private function signatureField(PdfRef $pageRef): PdfRef
+    {
+        $s = $this->sig;
+        $body = '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached '
+            . self::BYTE_RANGE_PLACEHOLDER
+            . ' /Contents <' . str_repeat('0', $s['reserve'] * 2) . '>'
+            . ' /M ' . Pdf::literal('D:' . gmdate('YmdHis') . "+00'00'")
+            . ' /Name ' . Pdf::literal($s['name'])
+            . ' /Reason ' . Pdf::literal($s['reason'])
+            . ' >>';
+        $sigRef = $this->add($body);
+        $widget = $this->add(Pdf::serialize(new PdfDict([
+            'Type' => new PdfName('Annot'),
+            'Subtype' => new PdfName('Widget'),
+            'FT' => new PdfName('Sig'),
+            'T' => new PdfString('SignMe seal ' . $sigRef->num),
+            'V' => $sigRef,
+            'Rect' => [0, 0, 0, 0],
+            'F' => 132,
+            'P' => $pageRef,
+        ])));
+
+        $rootRef = $this->reader->trailer->get('Root');
+        if (!$rootRef instanceof PdfRef) throw new PdfException('Document catalog is not indirect');
+        $root = $this->reader->resolve($rootRef);
+        $root = new PdfDict($root instanceof PdfDict ? $root->e : []);
+        $form = $this->reader->resolve($root->get('AcroForm'));
+        $form = new PdfDict($form instanceof PdfDict ? $form->e : []);
+        $fields = $this->reader->resolve($form->get('Fields'));
+        $fields = is_array($fields) ? $fields : [];
+        $fields[] = $widget;
+        $form->set('Fields', $fields);
+        $form->set('SigFlags', 3);
+        $root->set('AcroForm', $form);
+        $this->out[$rootRef->num] = [$rootRef->gen, Pdf::serialize($root)];
+        return $widget;
+    }
+
     public function output(): string
+    {
+        $buf = $this->assemble();
+        return $this->sig === null ? $buf : $this->applySignature($buf);
+    }
+
+    /** Fills in /ByteRange, signs everything outside /Contents and writes the signature into it. */
+    private function applySignature(string $buf): string
+    {
+        $reserve = $this->sig['reserve'];
+        $hole = '<' . str_repeat('0', $reserve * 2) . '>';
+        $a = strrpos($buf, $hole);
+        $p = strrpos($buf, self::BYTE_RANGE_PLACEHOLDER);
+        if ($a === false || $p === false) throw new PdfException('Signature placeholder not found');
+        $b = $a + strlen($hole);
+        $range = sprintf('/ByteRange [0 %d %d %d]', $a, $b, strlen($buf) - $b);
+        $buf = substr_replace($buf, str_pad($range, strlen(self::BYTE_RANGE_PLACEHOLDER)), $p, strlen(self::BYTE_RANGE_PLACEHOLDER));
+
+        $der = ($this->sig['signer'])(substr($buf, 0, $a) . substr($buf, $b));
+        $hex = bin2hex($der);
+        if ($der === '' || strlen($hex) > $reserve * 2) throw new PdfException('Signature is empty or larger than the space reserved for it');
+        return substr_replace($buf, '<' . str_pad($hex, $reserve * 2, '0') . '>', $a, strlen($hole));
+    }
+
+    private function assemble(): string
     {
         $this->build();
         $r = $this->reader;

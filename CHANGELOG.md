@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 – 2026-12-19
+
+- **Digital seal.** Completed PDFs are signed with a certificate-based PDF digital signature that covers the whole file. PDF readers show who sealed the document and flag any change made afterwards.
+- A self-signed seal certificate is created automatically. Admins can upload their own `.p12`/`.pfx` certificate or turn sealing off under *Administration settings → SignMe → Digital seal*.
+- The certificate of completion and the audit trail record the seal certificate's fingerprint.
+- *Verify signature* and the Verify page now also check the digital seal, including on PDFs from other sources.
+
 ## 1.0.0 – 2026-12-19
 
 First release.

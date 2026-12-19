@@ -24,4 +24,31 @@
 
     <p><button class="primary" type="submit">Save</button> <span id="signme-admin-msg" class="muted"></span></p>
   </form>
+
+  <div id="signme-seal" data-mode-url="<?php p($_['sealModeUrl']); ?>" data-upload-url="<?php p($_['sealUploadUrl']); ?>">
+    <h3>Digital seal</h3>
+    <p class="desc">When everyone has signed, SignMe seals the finished PDF with a certificate-based digital signature. PDF readers such as Adobe Acrobat Reader then show who sealed it and warn if anything was changed afterwards.</p>
+    <label class="check"><input type="radio" name="seal-mode" value="self" <?php if ($_['sealMode'] === 'self') p('checked'); ?>> <span>Self-signed certificate created on this server <span class="muted">(works out of the box; readers show the signer as "unknown" until they trust it)</span></span></label>
+    <label class="check"><input type="radio" name="seal-mode" value="custom" <?php if ($_['sealMode'] === 'custom') p('checked'); ?> <?php if (!$_['customInfo']) p('disabled'); ?>> <span>Your own certificate <span class="muted">(upload below; a certificate from a trusted provider shows as valid in readers)</span></span></label>
+    <label class="check"><input type="radio" name="seal-mode" value="off" <?php if ($_['sealMode'] === 'off') p('checked'); ?>> <span>Off <span class="muted">(signed PDFs are checked only on the Verify page)</span></span></label>
+
+    <div class="seal-info card" id="signme-seal-info"<?php if (!$_['sealInfo']) p(' hidden'); ?>>
+      <?php $i = $_['sealInfo'] ?? []; ?>
+      <dl class="kv">
+        <dt>Sealed by</dt><dd data-k="subject"><?php p($i['subject'] ?? ''); ?></dd>
+        <dt>Issued by</dt><dd data-k="issuer"><?php p($i['issuer'] ?? ''); ?></dd>
+        <dt>Valid</dt><dd data-k="valid"><?php p(($i['validFrom'] ?? '') . ' to ' . ($i['validTo'] ?? '')); ?></dd>
+        <dt>SHA-256</dt><dd class="mono" data-k="fingerprint"><?php p($i['fingerprint'] ?? ''); ?></dd>
+      </dl>
+    </div>
+    <p id="signme-seal-self"<?php if ($_['sealMode'] !== 'self') p(' hidden'); ?>><button type="button" id="signme-seal-regen">Create a new self-signed certificate</button> <span class="muted">Documents already sealed stay valid.</span></p>
+
+    <h4>Upload your own certificate</h4>
+    <form id="signme-seal-upload" class="seal-upload">
+      <label class="small-label">Certificate file (.p12 or .pfx, with its private key)<input type="file" name="p12" accept=".p12,.pfx,application/x-pkcs12" required></label>
+      <label class="small-label">Password<input type="password" name="password" autocomplete="off"></label>
+      <p><button type="submit">Upload and use</button></p>
+    </form>
+    <p><span id="signme-seal-msg" class="muted" role="status"></span></p>
+  </div>
 </div>

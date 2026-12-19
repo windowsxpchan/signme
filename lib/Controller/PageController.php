@@ -349,6 +349,10 @@ class PageController extends Controller
         if (!$env || $env['status'] !== 'completed') {
             return $this->fail('Not found', Http::STATUS_NOT_FOUND);
         }
+        if (!empty($env['final_sha256'])) {
+            // Re-sealing would produce a different file and orphan the copies already handed out.
+            return $this->fail('This document has already been sealed.', Http::STATUS_CONFLICT);
+        }
         return $this->envelopes->seal((int) $env['id'])
             ? new JSONResponse(['ok' => true])
             : $this->fail('The signed PDF could not be generated. See the audit trail for details.', Http::STATUS_INTERNAL_SERVER_ERROR);

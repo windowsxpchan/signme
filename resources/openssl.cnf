@@ -1,0 +1,12 @@
+# Minimal OpenSSL config used only to create SignMe's self-signed document-seal certificate.
+[ req ]
+distinguished_name = req_dn
+x509_extensions = v3_seal
+prompt = no
+
+[ req_dn ]
+
+[ v3_seal ]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature, nonRepudiation
+subjectKeyIdentifier = hash

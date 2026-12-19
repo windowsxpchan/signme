@@ -4,11 +4,12 @@ declare(strict_types=1);
 namespace OCA\SignMe\Service;
 
 use OCA\SignMe\Db\Store;
+use OCA\SignMe\Pdf\PdfSignatures;
 
 /** Matches a PDF against completed envelopes by SHA-256. */
 class VerifyService
 {
-    public function __construct(private Store $store, private AuditService $audit, private EnvelopeService $envelopes)
+    public function __construct(private Store $store, private AuditService $audit, private EnvelopeService $envelopes, private SealService $seal)
     {
     }
 
@@ -17,6 +18,32 @@ class VerifyService
      *   result: genuine | original | nomatch
      */
     public function check(string $bytes): array
+    {
+        return $this->match($bytes) + ['seal' => $this->sealOf($bytes)];
+    }
+
+    /**
+     * The digital signature covering the end of the file (or the last one found), with a plain-language status.
+     * @return array{ok: bool, text: string, signer: ?string, fingerprint: ?string, ours: bool}|null
+     */
+    public function sealOf(string $bytes): ?array
+    {
+        $sigs = PdfSignatures::inspect($bytes, $this->seal->tempDir());
+        if (!$sigs) return null;
+        $s = PdfSignatures::covering($sigs) ?? end($sigs);
+        $ours = $s['fingerprint'] !== null && in_array($s['fingerprint'], $this->seal->knownFingerprints(), true);
+        $who = $s['signer'] ? '"' . $s['signer'] . '"' . ($ours ? ' (this Nextcloud\'s seal)' : '') : 'an unknown signer';
+        if ($s['valid'] && $s['wholeFile']) {
+            $text = "Digital seal intact: sealed by $who, nothing changed since.";
+        } elseif ($s['valid']) {
+            $text = "The PDF was changed after it was sealed by $who.";
+        } else {
+            $text = "Digital seal broken: this PDF no longer matches the seal by $who.";
+        }
+        return ['ok' => $s['valid'] && $s['wholeFile'], 'text' => $text, 'signer' => $s['signer'], 'fingerprint' => $s['fingerprint'], 'ours' => $ours];
+    }
+
+    private function match(string $bytes): array
     {
         $hash = hash('sha256', $bytes);
         $env = $this->store->envelopeByHash('final_sha256', $hash);
@@ -40,7 +67,7 @@ class VerifyService
     /** A JSON-safe summary for the Files action and API. */
     public function summary(array $v): array
     {
-        $out = ['result' => $v['result'], 'sha256' => $v['sha256']];
+        $out = ['result' => $v['result'], 'sha256' => $v['sha256'], 'seal' => $v['seal'] ?? null];
         if (isset($v['envelope'])) {
             $e = $v['envelope'];
             $out['title'] = $e['title'];

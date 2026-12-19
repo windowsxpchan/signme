@@ -450,6 +450,12 @@ class EnvelopeService
             $this->files->put($env['uid'], 'signed', $pdf);
             $this->store->update(Store::E, $envId, ['final_sha256' => $hash]);
             $this->audit->log($envId, null, 'sealed', "Signed PDF with certificate of completion generated. SHA-256: $hash");
+            if ($this->finalizer->lastSeal !== null) {
+                $s = $this->finalizer->lastSeal;
+                $this->audit->log($envId, null, 'digitally_sealed', "PDF digitally sealed by \"{$s['subject']}\". Certificate SHA-256 fingerprint: {$s['fingerprint']}");
+            } elseif ($this->finalizer->sealError !== null) {
+                $this->audit->log($envId, null, 'digital_seal_failed', 'The digital seal could not be applied: ' . $this->finalizer->sealError);
+            }
         } catch (\Throwable $e) {
             $this->logger->error('SignMe seal failed', ['exception' => $e, 'app' => 'signme']);
             $this->audit->log($envId, null, 'seal_failed', $e->getMessage());

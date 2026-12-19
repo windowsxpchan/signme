@@ -6,6 +6,7 @@ namespace OCA\SignMe\Service;
 use OCA\SignMe\Db\Store;
 use OCA\SignMe\Pdf\PdfCanvas;
 use OCA\SignMe\Pdf\PdfStamper;
+use Psr\Log\LoggerInterface;
 use OCP\IURLGenerator;
 
 /** Produces the signed PDF: field values stamped in place + certificate of completion pages. */
@@ -13,15 +14,45 @@ class Finalizer
 {
     private const APP = "SignMe";
 
-    public function __construct(private Store $store, private FileService $files, private AuditService $audit, private IURLGenerator $urls)
+    public function __construct(private Store $store, private FileService $files, private AuditService $audit, private IURLGenerator $urls, private SealService $seal, private LoggerInterface $logger)
     {
     }
+
+    /** Certificate details of the digital seal applied by the last build(), or null if none was applied. */
+    public ?array $lastSeal = null;
+    /** Why the last build() could not apply a digital seal, if it tried and failed. */
+    public ?string $sealError = null;
 
     private const INK = [0.05, 0.1, 0.45];
     private const GREY = [0.42, 0.45, 0.5];
     private const ACCENT = [0.06, 0.46, 0.43];
 
+    /** Builds the signed PDF, digitally sealed if a seal certificate is configured. A failing seal never blocks completion. */
     public function build(array $env, array $owner): string
+    {
+        $this->lastSeal = $this->sealError = null;
+        $seal = null;
+        try {
+            $seal = $this->seal->signer();
+        } catch (\Throwable $e) {
+            $this->sealError = $e->getMessage();
+        }
+        if ($seal !== null) {
+            try {
+                $pdf = $this->render($env, $owner, $seal);
+                $this->lastSeal = $seal['info'];
+                return $pdf;
+            } catch (\Throwable $e) {
+                $this->sealError = $e->getMessage();
+            }
+        }
+        if ($this->sealError !== null) {
+            $this->logger->warning('SignMe could not apply the digital seal: ' . $this->sealError, ['app' => 'signme']);
+        }
+        return $this->render($env, $owner, null);
+    }
+
+    private function render(array $env, array $owner, ?array $seal): string
     {
         $original = $this->files->get($env['uid'], 'original');
         if ($original === null || hash('sha256', $original) !== $env['original_sha256']) {
@@ -42,7 +73,10 @@ class Finalizer
             self::drawField($c, $f, $recips[$f['recipient_id']] ?? null, $env, $bx, $by, $bw, $bh);
         }
 
-        $this->certificate($st, $env, $owner, array_values($recips), $fields);
+        $this->certificate($st, $env, $owner, array_values($recips), $fields, $seal['info'] ?? null);
+        if ($seal !== null) {
+            $st->sign($seal['sign'], $seal['name'], 'Signed by all parties with ' . self::APP . '. Any later change to this PDF breaks this seal.');
+        }
         return $st->output();
     }
 
@@ -78,7 +112,7 @@ class Finalizer
 
     // ----------------------------------------------------------- certificate
 
-    private function certificate(PdfStamper $st, array $env, array $owner, array $recips, array $fields): void
+    private function certificate(PdfStamper $st, array $env, array $owner, array $recips, array $fields, ?array $seal): void
     {
         $events = $this->audit->events((int) $env['id']);
         $L = 50.0;
@@ -202,6 +236,10 @@ class Finalizer
             'The pages before this certificate are the original document, byte-for-byte, with signer input appended as an incremental PDF update.',
             'The audit trail is hash-chained with SHA-256: each event commits to the previous one. Chain head: ' . ($last['hash'] ?? '—'),
             'To check that this file has not been altered since signing, upload it at ' . $this->urls->linkToRouteAbsolute('signme.verify.form') . ' or compare its SHA-256 with the value shown on the envelope page.',
+            $seal === null
+                ? 'This copy carries no digital seal.'
+                : 'This PDF is digitally sealed by "' . $seal['subject'] . '" (certificate SHA-256 fingerprint ' . $seal['fingerprint'] . '). PDF readers such as Adobe Acrobat Reader show the seal in their Signatures panel and flag any change made after sealing.'
+                  . ($seal['selfSigned'] ? ' The seal certificate is self-signed, so readers show its identity as "unknown" until it is trusted; the check that nothing changed still works.' : ''),
             'Electronic signatures captured by ' . self::APP . ' are intended to satisfy the requirements for simple electronic signatures (e.g. ESIGN / UETA in the US, eIDAS SES in the EU). Requirements vary by document type and jurisdiction.',
         ];
         foreach ($notes as $n) {

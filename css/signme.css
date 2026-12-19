@@ -246,3 +246,11 @@ body.signme-placing .signme .field-layer { cursor: crosshair; }
 .signme .kv dt { text-align: left; padding: 0; }
 .signme .kv dd { padding: 0; }
 @media (max-width: 700px) { .signme .audit { table-layout: auto; } .signme .audit th { width: auto; } }
+
+/* Digital seal settings */
+#signme-seal label.check { align-items: flex-start; margin: 6px 0; }
+#signme-seal label.check input { margin-top: 3px; }
+#signme-seal .seal-info { max-width: 720px; margin: 12px 0; }
+#signme-seal .seal-info .mono { word-break: break-all; }
+#signme-seal .seal-upload { max-width: 420px; }
+#signme-seal h4 { margin-top: 18px; font-weight: bold; }

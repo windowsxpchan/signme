@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace OCA\SignMe\Settings;
 
 use OCA\SignMe\Service\AccessService;
+use OCA\SignMe\Service\SealService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IGroupManager;
 use OCP\IURLGenerator;
@@ -12,7 +13,7 @@ use OCP\Util;
 
 class Admin implements ISettings
 {
-    public function __construct(private AccessService $access, private IGroupManager $groups, private IURLGenerator $urls)
+    public function __construct(private AccessService $access, private SealService $seal, private IGroupManager $groups, private IURLGenerator $urls)
     {
     }
 
@@ -28,6 +29,11 @@ class Admin implements ISettings
             'oversightGroups' => $this->access->oversightGroups(),
             'allowExternal' => $this->access->allowExternal(),
             'saveUrl' => $this->urls->linkToRoute('signme.settings.save'),
+            'sealMode' => $this->seal->mode(),
+            'sealInfo' => $this->seal->info(),
+            'customInfo' => $this->seal->info('custom'),
+            'sealModeUrl' => $this->urls->linkToRoute('signme.settings.sealMode'),
+            'sealUploadUrl' => $this->urls->linkToRoute('signme.settings.sealUpload'),
         ], '');
     }
 

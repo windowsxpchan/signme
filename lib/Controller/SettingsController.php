@@ -4,14 +4,17 @@ declare(strict_types=1);
 namespace OCA\SignMe\Controller;
 
 use OCA\SignMe\Service\AccessService;
+use OCA\SignMe\Service\SealException;
+use OCA\SignMe\Service\SealService;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
 
 /** Admin-only (no NoAdminRequired attribute). */
 class SettingsController extends Controller
 {
-    public function __construct(IRequest $request, private AccessService $access)
+    public function __construct(IRequest $request, private AccessService $access, private SealService $seal)
     {
         parent::__construct('signme', $request);
     }
@@ -20,5 +23,36 @@ class SettingsController extends Controller
     {
         $this->access->save($senderGroups, $oversightGroups, $allowExternal);
         return new JSONResponse(['ok' => true]);
+    }
+
+    /** Switch seal mode; "regenerate" replaces the self-signed certificate. */
+    public function sealMode(string $mode, bool $regenerate = false): JSONResponse
+    {
+        try {
+            if ($mode === 'self' && ($regenerate || $this->seal->info('self') === null)) {
+                $this->seal->generate();
+            }
+            $this->seal->setMode($mode);
+        } catch (SealException $e) {
+            return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+        }
+        return new JSONResponse(['ok' => true, 'mode' => $this->seal->mode(), 'info' => $this->seal->info()]);
+    }
+
+    public function sealUpload(string $password = ''): JSONResponse
+    {
+        $up = $this->request->getUploadedFile('p12');
+        if (!is_array($up) || ($up['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) {
+            return new JSONResponse(['error' => 'Choose a .p12 or .pfx file.'], Http::STATUS_UNPROCESSABLE_ENTITY);
+        }
+        if ($up['size'] > 1024 * 1024) {
+            return new JSONResponse(['error' => 'That file is too large to be a certificate.'], Http::STATUS_UNPROCESSABLE_ENTITY);
+        }
+        try {
+            $this->seal->import((string) file_get_contents($up['tmp_name']), $password);
+        } catch (SealException $e) {
+            return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+        }
+        return new JSONResponse(['ok' => true, 'mode' => $this->seal->mode(), 'info' => $this->seal->info()]);
     }
 }

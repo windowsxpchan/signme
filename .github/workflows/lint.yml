@@ -17,8 +17,11 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+          extensions: openssl
       - name: Lint every PHP file
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: Check appinfo/info.xml is well-formed
         run: |
           php -r 'exit(simplexml_load_file("appinfo/info.xml") ? 0 : 1);'
+      - name: Digital seal tests
+        run: php tests/seal_test.php

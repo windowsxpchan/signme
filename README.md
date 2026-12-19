@@ -40,6 +40,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 | 🔍 Source code | **Open (MIT)** | Closed |
 | 👥 Users and groups | **Your existing Nextcloud accounts** | Separate accounts to manage |
 | 🧩 Integration | **Files, notifications, activity, dashboard, search** | Plug-ins and connectors |
+| 🔏 Digital seal | **Certificate-based PDF signature, your own certificate or a generated one** | Vendor's certificate |
 
 ## 🚀 Features
 
@@ -50,6 +51,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **✍️ Draw or type a signature.** Works with a mouse, trackpad, touch screen or stylus.
 - **📄 Signed copies land in Files.** The finished PDF is saved next to the original and in each signer's *Signed documents* folder. Outside signers get a download link by email.
 - **🧾 Certificate of completion.** Every signed PDF ends with pages listing the signers, their signatures and the full audit trail.
+- **🔏 Digitally sealed PDFs.** Finished documents carry a certificate-based PDF signature. Adobe Acrobat Reader and other readers show who sealed it and flag any later change. Use a generated certificate out of the box, or upload your own `.p12` from a trusted provider.
 - **🔐 Tamper-evident audit trail.** Every event is recorded with time and IP address, in a SHA-256 hash chain that shows if anything was altered.
 - **✅ Verify any copy.** Check that a PDF is an unmodified completed document, from Files or from a public verification page.
 - **🔔 Fully integrated.** Notifications, activity stream, emails, a Dashboard widget and unified search.
@@ -106,8 +108,8 @@ Then open **Administration settings → SignMe** to choose who can send, and you
 1. **Send.** Choose *Request signatures* on a PDF in Files, add signers, place fields and send.
 2. **Notify.** Nextcloud users get a notification, an activity entry and an email. Outside signers get a private email link.
 3. **Sign.** Each signer accepts the electronic-signature consent, fills their fields and finishes.
-4. **Seal.** When everyone has signed, SignMe stamps the fields onto the PDF, adds a certificate of completion, records the SHA-256 of the result and saves the copies.
-5. **Verify.** Anyone can later check a copy against the recorded fingerprint.
+4. **Seal.** When everyone has signed, SignMe stamps the fields onto the PDF, adds a certificate of completion, seals the PDF with a digital signature, records the SHA-256 of the result and saves the copies.
+5. **Verify.** Anyone can later check a copy against the recorded fingerprint, or open it in a PDF reader to check the digital seal.
 
 The originals and signed PDFs that SignMe relies on are kept in the app's own storage, so editing or deleting a copy in Files can't change what was signed.
 
@@ -115,7 +117,8 @@ The originals and signed PDFs that SignMe relies on are kept in the app's own st
 
 - Outside-signer links are long random tokens. Only their SHA-256 hashes are stored, and bad links are throttled by Nextcloud's brute-force protection.
 - Every action is written to an append-only audit trail where each entry hashes the one before it.
-- Signed PDFs are fingerprinted with SHA-256 for later verification.
+- Signed PDFs are fingerprinted with SHA-256 for later verification and sealed with a PDF digital signature (PAdES-compatible `adbe.pkcs7.detached`, RSA with SHA-256) covering the whole file.
+- The seal's private key is stored encrypted with your Nextcloud's secret.
 - All pages run under Nextcloud's strict content security policy. Nothing is loaded from other sites.
 
 Found a security issue? Please open a private [security advisory](https://github.com/windowsxpchan/signme/security/advisories/new) rather than a public issue.
@@ -131,7 +134,9 @@ SignMe creates <i>simple electronic signatures</i>: the signer's consent, their 
 <details>
 <summary><b>Does it use certificate-based (PKI) digital signatures?</b></summary>
 
-Not yet. Integrity is protected by SHA-256 fingerprints and the hash-chained audit trail. PKI signing is on the roadmap.
+Yes, as a seal. When a document is completed, SignMe signs the whole PDF with a certificate, so any PDF reader can show that it hasn't changed since. By default SignMe creates a self-signed certificate for your server: readers then show the signer's identity as <i>unknown</i>, while the "not modified" check still works. For a seal that shows as trusted everywhere, upload a document-signing certificate from a provider on the Adobe Approved Trust List under <i>Administration settings → SignMe → Digital seal</i>.
+
+Individual signers don't get their own certificates. Their signatures are electronic signatures backed by the audit trail, and the server's seal protects the finished document.
 </details>
 
 <details>
@@ -148,7 +153,8 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 
 ## 🗺️ Roadmap
 
-- [ ] PKI / certificate-based digital signatures
+- [x] Certificate-based digital seal on completed PDFs (1.1.0)
+- [ ] Trusted timestamps (RFC 3161) on the seal
 - [ ] Templates for documents you send often
 - [ ] Translations
 - [ ] Scheduled reminders
@@ -156,7 +162,7 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome. The code is plain PHP and ES modules with no build step: link the folder into `apps/signme` of a test Nextcloud and start hacking. Please run `php -l` on changed files before opening a pull request. CI does the same.
+Issues and pull requests are welcome. The code is plain PHP and ES modules with no build step: link the folder into `apps/signme` of a test Nextcloud and start hacking. Please run `php -l` on changed files and `php tests/seal_test.php` before opening a pull request. CI does the same.
 
 ## 📄 License
 

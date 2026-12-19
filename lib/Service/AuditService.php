@@ -28,6 +28,8 @@ class AuditService
         'completed' => 'Envelope completed',
         'sealed' => 'Signed PDF generated',
         'seal_failed' => 'Signed PDF generation failed',
+        'digitally_sealed' => 'PDF digitally sealed',
+        'digital_seal_failed' => 'Digital seal not applied',
         'saved_to_files' => 'Signed PDF saved to Files',
         'transferred' => 'Envelope reassigned',
     ];

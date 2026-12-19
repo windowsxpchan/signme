@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/windowsxpchan/signme/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/signme?style=for-the-badge&color=0f766e"></a>
+  <a href="https://github.com/windowsxpchan/signme/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/windowsxpchan/signme?style=for-the-badge&color=0f766e&label=release&cacheSeconds=3600"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0f766e?style=for-the-badge"></a>
   <a href="https://github.com/windowsxpchan/signme/actions/workflows/lint.yml"><img alt="PHP lint" src="https://img.shields.io/github/actions/workflow/status/windowsxpchan/signme/lint.yml?branch=main&style=for-the-badge&label=lint"></a>
   <br>

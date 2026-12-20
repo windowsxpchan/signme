@@ -193,6 +193,16 @@ class EnvelopeService
         foreach ($recipients as $i => $r) {
             $key = (string) ($r['key'] ?? '');
             $userId = trim((string) ($r['userId'] ?? ''));
+            $role = trim((string) ($r['role'] ?? ''));
+            if (mb_strlen($role) > 120) {
+                throw new \DomainException('Role names can be up to 120 characters.');
+            }
+            if ($userId === '' && $role !== '' && trim((string) ($r['name'] ?? '')) === '' && trim((string) ($r['email'] ?? '')) === '') {
+                // A role nobody has been chosen for yet (e.g. from a template): fine in a draft, not when sending.
+                $rows[$key] = ['user_id' => null, 'name' => '', 'email' => '', 'role' => $role,
+                    'routing_order' => max(1, min(99, (int) ($r['order'] ?? 1)))];
+                continue;
+            }
             if ($userId !== '') {
                 $u = $this->users->get($userId);
                 if (!$u || !$u->isEnabled()) {
@@ -225,6 +235,7 @@ class EnvelopeService
                 'user_id' => $userId,
                 'name' => $name,
                 'email' => $email,
+                'role' => $role !== '' ? $role : null,
                 'routing_order' => max(1, min(99, (int) ($r['order'] ?? 1))),
             ];
         }
@@ -282,6 +293,11 @@ class EnvelopeService
         $recips = $this->recipients((int) $env['id']);
         if (!$recips) {
             throw new \DomainException('Add at least one recipient before sending.');
+        }
+        foreach ($recips as $r) {
+            if (empty($r['user_id']) && ($r['name'] === '' || $r['email'] === '')) {
+                throw new \DomainException('Choose who signs as ' . ($r['role'] ?: 'each recipient') . '.');
+            }
         }
         $fields = $this->store->fields((int) $env['id']);
         foreach ($recips as $r) {

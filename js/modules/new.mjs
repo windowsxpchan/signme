@@ -25,6 +25,14 @@ function handle(data, attempt) {
   return false;
 }
 
+document.querySelectorAll('.use-template').forEach((b) => b.addEventListener('click', async () => {
+  busy('Creating a draft from the template…');
+  try {
+    const r = await postJson(cfg.useUrl.replace('__UID__', b.dataset.uid));
+    location.href = r.redirect;
+  } catch (e) { fail(e.message); }
+}));
+
 async function fromFiles(fileId, password) {
   busy('Opening the document…');
   try {

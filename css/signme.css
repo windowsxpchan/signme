@@ -262,3 +262,19 @@ body.signme-placing .signme .field-layer { cursor: crosshair; }
 .signme .protect-box { margin-top: 6px; }
 .signme .protect-box input { width: 100%; margin: 0 0 4px; }
 .signme .protect-box p { margin: 0; }.signme-admin .inline-select { max-width: 320px; margin-bottom: 10px; }
+
+/* Templates */
+.signme .recipient .rrole-label { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--c); }
+.signme .recipient .who .rrole { margin-top: 4px; }
+.signme .recipient .rrole { height: 28px; font-size: 12px; }
+.signme .tpl-list { display: grid; gap: 10px; }
+.signme .tpl-card { border: 1px solid var(--sm-line); border-radius: 10px; padding: 12px 14px; }
+.signme .tpl-card .tpl-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.signme .tpl-card h3 { margin: 0; font-size: 16px; }
+.signme .tpl-card .roles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.signme .tpl-card details { margin-top: 10px; }
+.signme .tpl-card summary { cursor: pointer; color: var(--sm-muted); font-size: 13px; }
+.signme .tpl-card .tpl-manage { display: grid; gap: 8px; max-width: 480px; margin-top: 8px; }
+.signme .tpl-card .groups { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.signme .new-templates { margin-bottom: 18px; }
+.signme .new-templates .tpl-pick { display: flex; flex-wrap: wrap; gap: 8px; }

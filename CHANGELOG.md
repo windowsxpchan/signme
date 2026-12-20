@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 – 2026-12-20
+
+- **Templates.** Choose *Save as template* in the sidebar while preparing a document. A template keeps the PDF, fields, signing order, reminder and expiry settings, password protection choice and message.
+- **Roles.** Give each recipient an optional role, like *Tenant* or *Landlord*. In a template, roles stand in for people: fill them in each time, or keep specific people as defaults.
+- New *Templates* tab, and a *Start from a template* list on the *Request signatures* page. Owners can rename templates, share them with Nextcloud groups they belong to (admins: any group), or delete them. People in a shared group can use a template but not change it.
+- To change a template's document or fields, use it, adjust the draft and choose *Update template*. Envelopes already created from a template are not affected.
+- The audit trail notes which template an envelope came from. A database migration adds the templates table and recipient roles.
+
 ## 1.3.0 – 2026-12-20
 
 - **Trusted timestamps.** Admins can add an RFC 3161 timestamp from a timestamp authority to every digital seal (*Administration settings → SignMe → Digital seal*). It proves when the document was sealed and keeps the seal verifiable after its certificate expires. Off by default; saving the setting sends one test request.

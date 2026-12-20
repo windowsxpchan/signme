@@ -49,6 +49,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **📂 Request signatures straight from Files.** Every PDF gets *Request signatures* and *Verify signature* in its actions menu.
 - **🎯 Click-to-place fields.** Signature, initials, date signed, full name, text and checkbox fields, colour-coded per signer.
 - **👥 Sign with colleagues or anyone.** Pick Nextcloud users (search follows your sharing settings) or invite outside people by email. They need no account.
+- **📋 Templates.** Save a document you send often, with its fields, signing order, settings and roles like *Tenant* or *Landlord*. Use it in one click and just choose who signs. Share templates with Nextcloud groups so the whole team sends the same contract.
 - **🔢 Any order or signing in order.** Each signer is notified when it's their turn.
 - **⏰ Automatic reminders and expiry.** Remind whoever hasn't signed every day, every few days or every week, and let requests expire after 7 to 90 days. Admins set the defaults; senders can change them for each envelope.
 - **✍️ Draw or type a signature.** Works with a mouse, trackpad, touch screen or stylus.
@@ -165,7 +166,7 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 
 - [x] Certificate-based digital seal on completed PDFs (1.1.0)
 - [x] Trusted timestamps (RFC 3161) on the seal (1.3.0)
-- [ ] Templates for documents you send often
+- [x] Templates for documents you send often (1.4.0)
 - [ ] Translations
 - [x] Password-protected PDFs: open protected uploads, protect signed copies (1.1.0)
 - [x] Scheduled reminders and expiry dates (1.2.0)

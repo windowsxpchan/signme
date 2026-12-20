@@ -17,7 +17,7 @@ use OCP\User\Events\UserDeletedEvent;
  */
 class UserDeleted implements IEventListener
 {
-    public function __construct(private Store $store, private EnvelopeService $envelopes)
+    public function __construct(private Store $store, private EnvelopeService $envelopes, private \OCA\SignMe\Service\TemplateService $templates)
     {
     }
 
@@ -27,6 +27,12 @@ class UserDeleted implements IEventListener
             return;
         }
         $uid = $event->getUser()->getUID();
+        foreach ($this->store->templatesOwnedBy($uid) as $t) {
+            try {
+                $this->templates->delete($t);
+            } catch (\Throwable) {
+            }
+        }
         foreach ($this->store->envelopesOwnedBy($uid) as $env) {
             try {
                 if ($env['status'] === 'draft') {

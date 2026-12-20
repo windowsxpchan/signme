@@ -3,7 +3,7 @@
 use OCA\SignMe\Service\View;
 $u = $_['urls'];
 ?>
-<script type="application/json" id="signme-config"><?php print_unescaped(View::json(['createUrl' => $u->linkToRoute('signme.page.create')])); ?></script>
+<script type="application/json" id="signme-config"><?php print_unescaped(View::json(['createUrl' => $u->linkToRoute('signme.page.create'), 'useUrl' => $_['useUrl']])); ?></script>
 <div id="app-content" class="signme">
 <div class="signme-page">
   <div class="page-head"><h2>Request signatures</h2><a class="btn" href="<?php p($u->linkToRoute('signme.page.index', ['view' => 'sent'])); ?>">Cancel</a></div>
@@ -17,6 +17,18 @@ $u = $_['urls'];
     </div>
     <p class="muted small" id="pdf-password-msg" hidden></p>
   </form>
+  <?php if ($_['templates']): ?>
+  <div class="card new-templates">
+    <h3>Start from a template</h3>
+    <p class="muted small">The document, fields and settings are filled in. You choose who signs.</p>
+    <div class="tpl-pick">
+      <?php foreach ($_['templates'] as $t): ?>
+        <button type="button" class="btn use-template" data-uid="<?php p($t['uid']); ?>" title="<?php p(implode(', ', $t['roles'])); ?>"><?php p($t['name']); ?></button>
+      <?php endforeach; ?>
+      <a class="btn" href="<?php p($u->linkToRoute('signme.page.index', ['view' => 'templates'])); ?>">Manage templates</a>
+    </div>
+  </div>
+  <?php endif; ?>
   <div class="choose">
     <div class="card">
       <h3>Choose a PDF from your Files</h3>

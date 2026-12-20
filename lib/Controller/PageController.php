@@ -10,6 +10,7 @@ use OCA\SignMe\Service\EnvelopeService;
 use OCA\SignMe\Service\PasswordRequiredException;
 use OCA\SignMe\Service\FileService;
 use OCA\SignMe\Service\NotifyService;
+use OCA\SignMe\Service\TemplateService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -42,6 +43,7 @@ class PageController extends Controller
         private NotifyService $notify,
         private IURLGenerator $urls,
         private ISearch $collaborators,
+        private TemplateService $templates,
     ) {
         parent::__construct('signme', $request);
     }
@@ -98,8 +100,8 @@ class PageController extends Controller
         $uid = $me->getUID();
         $canSend = $this->access->canSend($me);
         $canOversee = $this->access->canOversee($me);
-        $views = ['inbox', 'sent', 'drafts', 'all'];
-        if (!in_array($view, $views, true) || ($view === 'all' && !$canOversee) || (in_array($view, ['sent', 'drafts'], true) && !$canSend && !$this->store->envelopesOwnedBy($uid))) {
+        $views = ['inbox', 'sent', 'drafts', 'all', 'templates'];
+        if (!in_array($view, $views, true) || ($view === 'all' && !$canOversee) || ($view === 'templates' && !$canSend) || (in_array($view, ['sent', 'drafts'], true) && !$canSend && !$this->store->envelopesOwnedBy($uid))) {
             $view = 'inbox';
         }
         $statuses = ['sent', 'completed', 'declined', 'voided', 'expired'];
@@ -107,10 +109,14 @@ class PageController extends Controller
 
         $rows = match ($view) {
             'inbox' => $this->store->receivedBy($uid),
+            'templates' => [],
             'drafts' => $this->store->listEnvelopes([$uid], $uid, 'draft'),
             'sent' => array_values(array_filter($this->store->listEnvelopes([$uid], $uid, $status ?: null), fn($e) => $e['status'] !== 'draft')),
             'all' => array_values(array_filter($this->store->listEnvelopes(null, $uid, $status ?: null), fn($e) => $e['status'] !== 'draft')),
         };
+        if ($view === 'templates') {
+            Util::addScript('signme', 'signme-templates');
+        }
         $list = [];
         foreach ($rows as $e) {
             $recips = $this->store->recipients((int) $e['id']);
@@ -132,6 +138,13 @@ class PageController extends Controller
             'canSend' => $canSend,
             'canOversee' => $canOversee,
             'draftCount' => count($this->store->listEnvelopes([$uid], $uid, 'draft')),
+            'templates' => $view === 'templates' ? $this->templates->listFor($me) : [],
+            'shareGroups' => $view === 'templates' ? $this->templates->shareableGroups($me) : [],
+            'templateConfig' => [
+                'useUrl' => $this->urls->linkToRoute('signme.template.use', ['uid' => '__UID__']),
+                'updateUrl' => $this->urls->linkToRoute('signme.template.update', ['uid' => '__UID__']),
+                'deleteUrl' => $this->urls->linkToRoute('signme.template.delete', ['uid' => '__UID__']),
+            ],
         ]);
     }
 
@@ -145,6 +158,8 @@ class PageController extends Controller
         Util::addScript('signme', 'signme-new');
         return $this->page('new', [
             'pdfs' => $this->files->recentPdfs($this->me()->getUID(), 30),
+            'templates' => $this->templates->listFor($this->me()),
+            'useUrl' => $this->urls->linkToRoute('signme.template.use', ['uid' => '__UID__']),
         ]);
     }
 
@@ -186,7 +201,7 @@ class PageController extends Controller
 
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function prepare(string $uid): Response
+    public function prepare(string $uid, int $protect = 0): Response
     {
         $env = $this->owned($uid);
         if (!$env) {
@@ -197,6 +212,7 @@ class PageController extends Controller
         }
         $recipients = $this->store->recipients((int) $env['id']);
         $fields = $this->store->fields((int) $env['id']);
+        $from = $this->templates->byId($env['template_id'] !== null ? (int) $env['template_id'] : null);
         Util::addScript('signme', 'signme-prepare');
         return $this->page('prepare', [
             'env' => $env,
@@ -214,10 +230,15 @@ class PageController extends Controller
                 'message' => (string) $env['message'],
                 'sequential' => (bool) $env['sequential'],
                 'protected' => !empty($env['output_password']),
+                'protectRequested' => $protect === 1 && empty($env['output_password']),
+                'template' => $from ? ['name' => $from['name'], 'mine' => $from['owner_uid'] === $this->me()->getUID()] : null,
+                'templateUrl' => $this->urls->linkToRoute('signme.template.saveFromDraft', ['uid' => $uid]),
+                'templatesUrl' => $this->urls->linkToRoute('signme.page.index', ['view' => 'templates']),
                 'remindDays' => (int) $env['remind_days'],
                 'expireDays' => (int) $env['expire_days'],
                 'recipients' => array_map(fn($r) => [
                     'id' => (int) $r['id'], 'userId' => $r['user_id'], 'name' => $r['name'], 'email' => (string) $r['email'], 'order' => (int) $r['routing_order'],
+                    'role' => (string) ($r['role'] ?? ''),
                 ], $recipients),
                 'fields' => array_map(fn($f) => [
                     'id' => (int) $f['id'], 'recipientId' => (int) $f['recipient_id'], 'type' => $f['type'], 'page' => (int) $f['page'],

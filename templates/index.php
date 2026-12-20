@@ -23,6 +23,7 @@ $filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'decli
   <nav class="tabs">
     <?php print_unescaped($tab('inbox', 'For me to sign', $_['waiting'])); ?>
     <?php if ($_['canSend'] || $_['view'] === 'sent'): ?><?php print_unescaped($tab('sent', 'Sent')); ?><?php print_unescaped($tab('drafts', 'Drafts', $_['draftCount'])); ?><?php endif; ?>
+    <?php if ($_['canSend']): ?><?php print_unescaped($tab('templates', 'Templates')); ?><?php endif; ?>
     <?php if ($_['canOversee']): ?><?php print_unescaped($tab('all', 'Everyone\'s envelopes')); ?><?php endif; ?>
   </nav>
 
@@ -34,7 +35,50 @@ $filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'decli
     </div>
   <?php endif; ?>
 
-  <?php if (!$_['list']): ?>
+  <?php if ($_['view'] === 'templates'): ?>
+    <script type="application/json" id="signme-config"><?php print_unescaped(View::json($_['templateConfig'])); ?></script>
+    <div id="tpl-status" class="flash" hidden></div>
+    <?php if (!$_['templates']): ?>
+      <div class="empty">
+        <div class="big">📄</div>
+        <p>No templates yet.</p>
+        <p class="muted">Prepare a document as usual, then choose <b>Save as template</b> in the sidebar. Give each recipient a role, like <i>Tenant</i> or <i>Landlord</i>, to fill in each time.</p>
+      </div>
+    <?php else: ?>
+      <div class="tpl-list">
+      <?php foreach ($_['templates'] as $t): ?>
+        <div class="tpl-card" data-uid="<?php p($t['uid']); ?>">
+          <div class="tpl-head">
+            <div>
+              <h3><?php p($t['name']); ?></h3>
+              <div class="muted small"><?php p($t['pages'] . ' page' . ($t['pages'] === 1 ? '' : 's') . ' · ' . $t['fieldCount'] . ' field' . ($t['fieldCount'] === 1 ? '' : 's') . ' · updated ' . View::date($t['updated'])); ?>
+                <?php if (!$t['mine']): ?> · shared by <?php p($t['owner']); ?><?php elseif ($t['shareGroups']): ?> · shared with <?php p(implode(', ', $t['shareGroupNames'])); ?><?php endif; ?></div>
+              <div class="roles"><?php foreach ($t['roles'] as $r): ?><span class="badge"><?php p($r); ?></span><?php endforeach; ?></div>
+            </div>
+            <button type="button" class="btn primary tpl-use">Use template</button>
+          </div>
+          <?php if ($t['mine']): ?>
+          <details>
+            <summary>Rename, share or delete</summary>
+            <form class="tpl-manage">
+              <label class="small-label">Name<input name="name" maxlength="200" value="<?php p($t['name']); ?>" required></label>
+              <?php if ($_['shareGroups']): ?>
+                <div><b class="small">Share with groups</b> <span class="muted small">(members can use it, only you can change it)</span>
+                  <div class="groups"><?php foreach ($_['shareGroups'] as $g): ?>
+                    <label class="check"><input type="checkbox" name="groups" value="<?php p($g['id']); ?>" <?php if (in_array($g['id'], $t['shareGroups'], true)) p('checked'); ?>> <?php p($g['name']); ?></label>
+                  <?php endforeach; ?></div>
+                </div>
+              <?php endif; ?>
+              <p class="muted small">To change the document or its fields, use the template, adjust the draft, then choose <b>Update template</b> in the sidebar.</p>
+              <div class="row"><button type="submit" class="btn">Save</button><button type="button" class="btn danger tpl-delete">Delete template</button></div>
+            </form>
+          </details>
+          <?php endif; ?>
+        </div>
+      <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  <?php elseif (!$_['list']): ?>
     <div class="empty">
       <div class="big">✍</div>
       <?php if ($_['view'] === 'inbox'): ?>

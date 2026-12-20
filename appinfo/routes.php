@@ -19,6 +19,12 @@ return [
         ['name' => 'page#pdfs', 'url' => '/api/pdfs', 'verb' => 'GET'],
         ['name' => 'page#users', 'url' => '/api/users', 'verb' => 'GET'],
 
+        // Templates
+        ['name' => 'template#saveFromDraft', 'url' => '/envelopes/{uid}/template', 'verb' => 'POST'],
+        ['name' => 'template#use', 'url' => '/templates/{uid}/use', 'verb' => 'POST'],
+        ['name' => 'template#update', 'url' => '/templates/{uid}', 'verb' => 'POST'],
+        ['name' => 'template#delete', 'url' => '/templates/{uid}/delete', 'verb' => 'POST'],
+
         // Signing by a Nextcloud user (must be signed in as that recipient)
         ['name' => 'sign#userPage', 'url' => '/r/{rid}', 'verb' => 'GET'],
         ['name' => 'sign#userFile', 'url' => '/r/{rid}/file', 'verb' => 'GET'],

@@ -13,6 +13,7 @@ class Store
     public const R = 'signme_recipients';
     public const F = 'signme_fields';
     public const A = 'signme_audit';
+    public const T = 'signme_templates';
 
     public function __construct(private IDBConnection $db)
     {
@@ -84,6 +85,44 @@ class Store
         $rows = $res->fetchAll();
         $res->closeCursor();
         return $rows;
+    }
+
+    // ---------------------------------------------------------- templates
+
+    public function template(int $id): ?array
+    {
+        return $this->one(self::T, ['id' => $id]);
+    }
+
+    public function templateByUid(string $uid): ?array
+    {
+        return $this->one(self::T, ['uid' => $uid]);
+    }
+
+    /** Templates owned by $uid, plus those shared with any of $groupIds. */
+    public function templatesFor(string $uid, array $groupIds): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::T)->orderBy('name', 'ASC');
+        $rows = $this->all($qb);
+        return array_values(array_filter($rows, function ($t) use ($uid, $groupIds) {
+            if ($t['owner_uid'] === $uid) return true;
+            $g = json_decode((string) ($t['share_groups'] ?? ''), true);
+            return is_array($g) && array_intersect($g, $groupIds);
+        }));
+    }
+
+    public function templatesOwnedBy(string $uid): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::T)->where($qb->expr()->eq('owner_uid', $qb->createNamedParameter($uid)));
+        return $this->all($qb);
+    }
+
+    public function deleteTemplate(int $id): void
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->delete(self::T)->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
     }
 
     // ---------------------------------------------------------- envelopes

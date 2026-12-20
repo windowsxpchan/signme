@@ -56,6 +56,22 @@ use OCA\SignMe\Service\View;
       <label class="small-label">Message to recipients <span class="muted">(optional)</span><textarea id="message" rows="3" maxlength="2000" placeholder="Please review and sign at your earliest convenience."></textarea></label>
     </div>
 
+    <div class="side-section" id="template-section">
+      <h3>Template</h3>
+      <p class="muted small" id="template-from" hidden></p>
+      <div class="row">
+        <button type="button" class="btn sm" id="tpl-update" hidden>Update template</button>
+        <button type="button" class="btn sm" id="tpl-open">Save as template</button>
+      </div>
+      <div id="tpl-box" class="protect-box" hidden>
+        <label class="small-label">Template name<input id="tpl-name" maxlength="200"></label>
+        <label class="check"><input type="checkbox" id="tpl-keep"> Keep the people already chosen</label>
+        <p class="muted small">Roles (like <i>Tenant</i>) are taken from the recipients above. Anyone not kept is chosen each time the template is used.</p>
+        <div class="row"><button type="button" class="btn sm primary" id="tpl-save">Save template</button><button type="button" class="btn sm" id="tpl-cancel">Cancel</button></div>
+      </div>
+      <p class="muted small" id="tpl-state"></p>
+    </div>
+
     <div class="side-actions">
       <span class="muted small" id="save-state"></span>
       <button type="button" class="btn" id="save-btn">Save draft</button>

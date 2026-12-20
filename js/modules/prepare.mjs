@@ -7,7 +7,7 @@ let seq = 0;
 const newKey = (p) => p + Date.now().toString(36) + (++seq);
 
 const state = {
-  recipients: cfg.recipients.map((r) => ({ key: 'r' + r.id, userId: r.userId || null, name: r.name, email: r.email, order: r.order })),
+  recipients: cfg.recipients.map((r) => ({ key: 'r' + r.id, userId: r.userId || null, name: r.name, email: r.email, order: r.order, role: r.role || '' })),
   fields: cfg.fields.map((f) => ({ ...f, key: 'f' + f.id, recipientKey: 'r' + f.recipientId })),
   sequential: cfg.sequential,
   active: null,
@@ -15,7 +15,7 @@ const state = {
   selected: null,
   dirty: false,
 };
-if (!state.recipients.length) state.recipients.push({ key: newKey('r'), userId: null, name: '', email: '', order: 1 });
+if (!state.recipients.length) state.recipients.push({ key: newKey('r'), userId: null, name: '', email: '', order: 1, role: '' });
 state.active = state.recipients[0].key;
 let pages = [];
 
@@ -72,13 +72,16 @@ function renderRecipients() {
     const del = '<button type="button" class="icon-btn rdel" title="Remove recipient">×</button>';
     if (r.userId) {
       row.innerHTML = `<span class="swatch"></span>
-        <div class="who"><b>${esc(r.name)}<span class="chip">Nextcloud</span></b><span>${esc(r.userId)}${r.email ? ' · ' + esc(r.email) : ' · notified in Nextcloud'}</span></div>
+        <div class="who">${r.role ? `<span class="rrole-label">${esc(r.role)}</span>` : ''}<b>${esc(r.name)}<span class="chip">Nextcloud</span></b><span>${esc(r.userId)}${r.email ? ' · ' + esc(r.email) : ' · notified in Nextcloud'}</span>
+          <input class="rrole" placeholder="Role (optional), e.g. Tenant" maxlength="120"></div>
         ${order}${del}`;
     } else {
       row.innerHTML = `<span class="swatch" title="Fields you place go to this recipient"></span>
         <div class="rfields">
-          <input class="rname" placeholder="${cfg.allowExternal ? 'Search users or type a name' : 'Search Nextcloud users'}" maxlength="120" autocomplete="off">
+          ${r.role ? `<span class="rrole-label">${esc(r.role)}</span>` : ''}
+          <input class="rname" placeholder="${r.role ? 'Who signs as ' + esc(r.role) + '? ' : ''}${cfg.allowExternal ? 'Search users or type a name' : 'Search Nextcloud users'}" maxlength="120" autocomplete="off">
           <input class="remail" type="email" placeholder="email@example.com" maxlength="200" ${cfg.allowExternal ? '' : 'hidden'}>
+          <input class="rrole" placeholder="Role (optional), e.g. Tenant" maxlength="120">
         </div>${order}${del}<div class="suggest" hidden></div>`;
       const name = row.querySelector('.rname');
       const email = row.querySelector('.remail');
@@ -88,6 +91,9 @@ function renderRecipients() {
       name.addEventListener('blur', () => setTimeout(() => (row.querySelector('.suggest').hidden = true), 150));
       email.addEventListener('input', () => { r.email = email.value; markDirty(); });
     }
+    const roleIn = row.querySelector('.rrole');
+    roleIn.value = r.role;
+    roleIn.addEventListener('input', () => { r.role = roleIn.value; markDirty(); refreshFieldLabels(); renderPropsRecipients(); });
     const ord = row.querySelector('.rorder');
     ord.value = r.order;
     ord.addEventListener('input', () => { r.order = parseInt(ord.value, 10) || 1; markDirty(); });
@@ -96,7 +102,7 @@ function renderRecipients() {
     row.querySelector('.rdel').addEventListener('click', (e) => {
       e.stopPropagation();
       if (state.recipients.length === 1) { // the only recipient: clear it instead, keeping its fields
-        r.userId = null; r.name = ''; r.email = '';
+        r.userId = null; r.name = ''; r.email = ''; r.role = '';
         markDirty(); renderRecipients(); refreshFieldLabels();
         return;
       }
@@ -127,7 +133,7 @@ function setActive(key) {
 
 function addRecipient(data) {
   const order = Math.max(0, ...state.recipients.map((r) => r.order)) + 1;
-  const r = { key: newKey('r'), userId: null, name: '', email: '', order, ...data };
+  const r = { key: newKey('r'), userId: null, name: '', email: '', order, role: '', ...data };
   state.recipients.push(r);
   state.active = r.key;
   markDirty();
@@ -158,8 +164,9 @@ const syncProtect = () => {
   $('#protect-box').hidden = !protect.checked;
   protectPw.placeholder = cfg.protected ? 'Password set (type to change)' : 'Choose a password (6+ characters)';
 };
-protect.checked = !!cfg.protected;
+protect.checked = !!cfg.protected || !!cfg.protectRequested;
 syncProtect();
+if (cfg.protectRequested) protectPw.placeholder = 'This template password-protects the signed PDF: choose a password';
 protect.addEventListener('change', () => { syncProtect(); markDirty(); if (protect.checked && !cfg.protected) protectPw.focus(); });
 protectPw.addEventListener('input', markDirty);
 $('#remind-days').value = String(cfg.remindDays ?? 0);
@@ -171,7 +178,8 @@ $('#message').addEventListener('input', markDirty);
 // ----------------------------------------------------------------- fields
 function fieldLabel(f) {
   const r = recipientOf(f.recipientKey);
-  return FIELD_TYPES[f.type].label + (r && r.name ? ' · ' + r.name : '');
+  const who = r ? (r.name || r.role) : '';
+  return FIELD_TYPES[f.type].label + (who ? ' · ' + who : '');
 }
 
 function refreshFieldLabels() {
@@ -254,7 +262,7 @@ function renderPropsRecipients() {
   state.recipients.forEach((r, i) => {
     const o = document.createElement('option');
     o.value = r.key;
-    o.textContent = r.name || `Recipient ${i + 1}`;
+    o.textContent = r.name || r.role || `Recipient ${i + 1}`;
     sel.append(o);
   });
   showProps();
@@ -331,8 +339,8 @@ function payload() {
     protect: $('#protect').checked,
     protectPassword: $('#protect').checked ? $('#protect-password').value : '',
     recipients: state.recipients.map((r) => r.userId
-      ? { key: r.key, userId: r.userId, order: r.order }
-      : { key: r.key, name: r.name.trim(), email: r.email.trim(), order: r.order }),
+      ? { key: r.key, userId: r.userId, order: r.order, role: r.role.trim() }
+      : { key: r.key, name: r.name.trim(), email: r.email.trim(), order: r.order, role: r.role.trim() }),
     fields: state.fields.map((f) => ({ recipientKey: f.recipientKey, type: f.type, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required })),
   };
 }
@@ -358,6 +366,7 @@ $('#save-btn').addEventListener('click', save);
 $('#send-btn').addEventListener('click', async () => {
   for (const r of state.recipients) {
     if (!r.userId && (!r.name.trim() || !r.email.trim())) {
+      if (r.role.trim() && !r.name.trim() && !r.email.trim()) return alert(`Choose who signs as ${r.role.trim()}.`);
       return alert(cfg.allowExternal ? 'Choose a Nextcloud user, or enter a name and email, for every recipient.' : 'Choose a Nextcloud user for every recipient.');
     }
     if (!state.fields.some((f) => f.recipientKey === r.key && f.type === 'signature')) {
@@ -365,6 +374,7 @@ $('#send-btn').addEventListener('click', async () => {
     }
   }
   if (!confirm(`Send "${$('#doc-title').value}" to ${state.recipients.map((r) => r.name).join(', ')}?`)) return;
+  if ($('#protect').checked && !cfg.protected && !protectPw.value) return alert('Enter a password for the signed PDF, or turn off password protection.');
   $('#send-btn').disabled = true;
   if (await save()) {
     try {
@@ -386,6 +396,48 @@ $('#delete-btn').addEventListener('click', async () => {
 });
 window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+// --------------------------------------------------------------- template
+const tplBox = $('#tpl-box');
+let tplMode = 'new';
+const showFrom = (text) => { $('#template-from').hidden = false; $('#template-from').textContent = text; };
+if (cfg.template) {
+  showFrom(`Started from the template “${cfg.template.name}”.`);
+  $('#tpl-update').hidden = !cfg.template.mine;
+}
+function openTemplateBox(mode) {
+  tplMode = mode;
+  tplBox.hidden = false;
+  $('#tpl-name').closest('label').hidden = mode === 'update';
+  $('#tpl-name').value = $('#doc-title').value.trim();
+  $('#tpl-keep').checked = state.recipients.some((r) => r.userId === cfg.me.userId);
+  $('#tpl-save').textContent = mode === 'update' ? `Update “${cfg.template.name}”` : 'Save template';
+  if (mode === 'new') $('#tpl-name').focus();
+}
+$('#tpl-open').addEventListener('click', () => openTemplateBox('new'));
+$('#tpl-update').addEventListener('click', () => openTemplateBox('update'));
+$('#tpl-cancel').addEventListener('click', () => { tplBox.hidden = true; });
+$('#tpl-save').addEventListener('click', async () => {
+  const update = tplMode === 'update';
+  const body = {
+    update,
+    name: update ? '' : $('#tpl-name').value.trim(),
+    roles: state.recipients.map((r) => ({ role: r.role.trim(), keep: $('#tpl-keep').checked })),
+  };
+  if (!update && !body.name) return alert('Enter a template name.');
+  if (!(await save())) return;
+  $('#tpl-state').textContent = 'Saving template…';
+  try {
+    const r = await postJson(cfg.templateUrl, body);
+    cfg.template = { name: r.template.name, mine: true };
+    showFrom(`Saved as the template “${r.template.name}”. Envelopes already created from it are not affected by later changes.`);
+    $('#tpl-update').hidden = false;
+    tplBox.hidden = true;
+    $('#tpl-state').innerHTML = `Template saved. <a href="${esc(cfg.templatesUrl)}">Manage templates</a>`;
+  } catch (err) {
+    $('#tpl-state').textContent = '';
+    alert(err.message);
+  }
+});
 // ------------------------------------------------------------------ start
 renderRecipients();
 document.documentElement.style.setProperty('--active', colorOf(state.active));

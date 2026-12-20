@@ -42,6 +42,7 @@ return [
         // Admin settings
         ['name' => 'settings#save', 'url' => '/settings', 'verb' => 'POST'],
         ['name' => 'settings#sealMode', 'url' => '/settings/seal', 'verb' => 'POST'],
+        ['name' => 'settings#timestamp', 'url' => '/settings/timestamp', 'verb' => 'POST'],
         ['name' => 'settings#sealUpload', 'url' => '/settings/seal/upload', 'verb' => 'POST'],
     ],
 ];

@@ -40,7 +40,13 @@ class VerifyService
         } else {
             $text = "Digital seal broken: this PDF no longer matches the seal by $who.";
         }
-        return ['ok' => $s['valid'] && $s['wholeFile'], 'text' => $text, 'signer' => $s['signer'], 'fingerprint' => $s['fingerprint'], 'ours' => $ours];
+        $ts = $s['timestamp'] ?? null;
+        if ($ts !== null) {
+            $text .= $ts['valid']
+                ? ' Trusted timestamp from ' . ($ts['authority'] ?? 'a timestamp service') . ': sealed ' . Util::fmtTime($ts['time']) . '.'
+                : ' It carries a trusted timestamp that does not check out.';
+        }
+        return ['ok' => $s['valid'] && $s['wholeFile'], 'text' => $text, 'timestamp' => $ts, 'signer' => $s['signer'], 'fingerprint' => $s['fingerprint'], 'ours' => $ours];
     }
 
     private function match(string $bytes): array

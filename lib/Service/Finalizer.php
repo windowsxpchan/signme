@@ -44,7 +44,7 @@ class Finalizer
         if ($seal !== null) {
             try {
                 $pdf = $this->render($env, $owner, $seal);
-                $this->lastSeal = $seal['info'];
+                $this->lastSeal = $seal['info'] + ['timestamp' => $this->seal->lastTimestamp, 'timestampError' => $this->seal->timestampError];
                 return $pdf;
             } catch (\Throwable $e) {
                 $this->sealError = $e->getMessage();
@@ -79,7 +79,7 @@ class Finalizer
 
         $this->certificate($st, $env, $owner, array_values($recips), $fields, $seal['info'] ?? null);
         if ($seal !== null) {
-            $st->sign($seal['sign'], $seal['name'], 'Signed by all parties with ' . self::APP . '. Any later change to this PDF breaks this seal.');
+            $st->sign($seal['sign'], $seal['name'], 'Signed by all parties with ' . self::APP . '. Any later change to this PDF breaks this seal.', $seal['reserve']);
         }
         $pdf = $st->outputUnsigned();
         if (!empty($env['output_password'])) {
@@ -87,7 +87,7 @@ class Finalizer
             [$crypt, $dict] = PdfCrypt::create($this->crypto->decrypt((string) $env['output_password']), random_bytes(32));
             $pdf = PdfWriter::rewrite(new PdfReader($pdf), $crypt, $dict);
         }
-        return $seal !== null ? PdfStamper::fillSignature($pdf, $seal['sign']) : $pdf;
+        return $seal !== null ? PdfStamper::fillSignature($pdf, $seal['sign'], $seal['reserve']) : $pdf;
     }
 
     private static function drawField(PdfCanvas $c, array $f, ?array $r, array $env, float $x, float $y, float $w, float $h): void
@@ -253,6 +253,7 @@ class Finalizer
             $seal === null
                 ? 'This copy carries no digital seal.'
                 : 'This PDF is digitally sealed by "' . $seal['subject'] . '" (certificate SHA-256 fingerprint ' . $seal['fingerprint'] . '). PDF readers such as Adobe Acrobat Reader show the seal in their Signatures panel and flag any change made after sealing.'
+                  . (!empty($seal['tsa']) ? ' The seal carries an RFC 3161 trusted timestamp from ' . $seal['tsa'] . ', which proves when it was applied.' : '')
                   . ($seal['selfSigned'] ? ' The seal certificate is self-signed, so readers show its identity as "unknown" until it is trusted; the check that nothing changed still works.' : ''),
             'Electronic signatures captured by ' . self::APP . ' are intended to satisfy the requirements for simple electronic signatures (e.g. ESIGN / UETA in the US, eIDAS SES in the EU). Requirements vary by document type and jurisdiction.',
         ];

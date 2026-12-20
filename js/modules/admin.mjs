@@ -71,3 +71,19 @@ document.getElementById('signme-seal-upload').addEventListener('submit', async (
     sealMsg.textContent = err.message;
   }
 });
+
+// Trusted timestamp
+const tsa = document.getElementById('signme-tsa');
+tsa.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const on = document.getElementById('signme-tsa-on').checked;
+  sealMsg.textContent = on ? 'Testing the timestamp service…' : 'Saving…';
+  try {
+    const data = await postJson(tsa.dataset.url, { enabled: on, url: document.getElementById('signme-tsa-url').value });
+    sealMsg.textContent = data.test
+      ? `Timestamps on. Test timestamp from ${data.test.authority || 'the service'} at ${data.test.time.replace('T', ' ').replace('Z', ' UTC')}`
+      : 'Timestamps off';
+  } catch (err) {
+    sealMsg.textContent = err.message;
+  }
+});

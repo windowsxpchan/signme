@@ -27,3 +27,5 @@ jobs:
         run: php tests/seal_test.php
       - name: PDF password tests
         run: php tests/crypt_test.php
+      - name: Trusted timestamp tests
+        run: php tests/timestamp_test.php

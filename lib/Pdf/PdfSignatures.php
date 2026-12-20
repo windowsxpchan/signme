@@ -12,7 +12,7 @@ final class PdfSignatures
 {
     /**
      * @return list<array{valid: bool, wholeFile: bool, signer: ?string, issuer: ?string, selfSigned: bool,
-     *   fingerprint: ?string, error: ?string}>
+     *   fingerprint: ?string, error: ?string, timestamp: ?array{time: ?string, authority: ?string, valid: bool}}>
      */
     public static function inspect(string $pdf, string $tmpDir): array
     {
@@ -24,7 +24,7 @@ final class PdfSignatures
         foreach ($m as $hit) {
             [$a, $b, $c, $d] = array_map('intval', array_slice($hit, 1));
             $res = ['valid' => false, 'wholeFile' => false, 'signer' => null, 'issuer' => null, 'selfSigned' => false,
-                'fingerprint' => null, 'error' => null];
+                'fingerprint' => null, 'error' => null, 'timestamp' => null];
             if ($a !== 0 || $b <= 0 || $c <= $b || $c + $d > $len || ($pdf[$b] ?? '') !== '<' || ($pdf[$c - 1] ?? '') !== '>') {
                 $out[] = ['error' => 'Malformed signature byte range'] + $res;
                 continue;
@@ -65,7 +65,22 @@ final class PdfSignatures
             while (openssl_error_string() !== false);
             // NOVERIFY: check the signature over the data, but don't require a trusted chain.
             $ok = openssl_cms_verify($dataFile, OPENSSL_CMS_NOVERIFY | OPENSSL_CMS_BINARY | OPENSSL_CMS_DETACHED, $certFile, [], null, null, null, $sigFile, OPENSSL_ENCODING_DER);
-            $r = ['valid' => $ok === true];
+            $r = ['valid' => $ok === true, 'timestamp' => null];
+            try {
+                $token = Timestamp::extract($der);
+                if ($token !== null) {
+                    $ti = Timestamp::info($token);
+                    $r['timestamp'] = [
+                        'time' => $ti['time'],
+                        'authority' => Timestamp::authority($ti),
+                        'valid' => $ti['algorithm'] === Timestamp::OID_SHA256
+                            && hash_equals(hash('sha256', Timestamp::signatureValue($der), true), $ti['imprint'])
+                            && Timestamp::verifyToken($token, $tmpDir),
+                    ];
+                }
+            } catch (PdfException $e) {
+                $r['timestamp'] = ['time' => null, 'authority' => null, 'valid' => false];
+            }
             if ($ok !== true) {
                 $r['error'] = 'The signature does not match the document';
             }

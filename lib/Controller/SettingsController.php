@@ -44,6 +44,16 @@ class SettingsController extends Controller
         return new JSONResponse(['ok' => true, 'mode' => $this->seal->mode(), 'info' => $this->seal->info()]);
     }
 
+    public function timestamp(bool $enabled = false, string $url = ''): JSONResponse
+    {
+        try {
+            $test = $this->seal->setTsa($enabled, $url);
+        } catch (SealException $e) {
+            return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+        }
+        return new JSONResponse(['ok' => true, 'url' => $this->seal->tsaUrl(), 'test' => $test]);
+    }
+
     public function sealUpload(string $password = ''): JSONResponse
     {
         $up = $this->request->getUploadedFile('p12');

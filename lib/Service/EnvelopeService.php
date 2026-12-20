@@ -530,6 +530,12 @@ class EnvelopeService
             if ($this->finalizer->lastSeal !== null) {
                 $s = $this->finalizer->lastSeal;
                 $this->audit->log($envId, null, 'digitally_sealed', "PDF digitally sealed by \"{$s['subject']}\". Certificate SHA-256 fingerprint: {$s['fingerprint']}");
+                if ($s['timestamp'] !== null) {
+                    $this->audit->log($envId, null, 'timestamped', 'Trusted timestamp (RFC 3161) added to the seal by ' . ($s['timestamp']['authority'] ?? $s['tsa'])
+                        . ' (' . $s['tsa'] . '): ' . Util::fmtTime($s['timestamp']['time']) . '.');
+                } elseif ($s['timestampError'] !== null) {
+                    $this->audit->log($envId, null, 'timestamp_failed', 'The seal was applied without a trusted timestamp because the timestamp service failed: ' . $s['timestampError']);
+                }
             } elseif ($this->finalizer->sealError !== null) {
                 $this->audit->log($envId, null, 'digital_seal_failed', 'The digital seal could not be applied: ' . $this->finalizer->sealError);
             }

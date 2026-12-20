@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 – 2026-12-20
+
+- **Trusted timestamps.** Admins can add an RFC 3161 timestamp from a timestamp authority to every digital seal (*Administration settings → SignMe → Digital seal*). It proves when the document was sealed and keeps the seal verifiable after its certificate expires. Off by default; saving the setting sends one test request.
+- Only the SHA-256 of the seal's signature value is sent to the timestamp service. If it fails, the document is sealed without a timestamp and the audit trail records why.
+- The audit trail, the certificate of completion and *Verify signature* show the timestamp time and authority, and Verify reports a timestamp that does not check out.
+
 ## 1.2.0 – 2026-12-20
 
 - **Scheduled reminders.** Senders choose to remind anyone who hasn't signed every day, every 2 or 3 days, or every week, up to 10 times per signer. Reminders go only to whoever's turn it is, and the audit trail marks them as automatic.

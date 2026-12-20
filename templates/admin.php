@@ -48,6 +48,15 @@
     </div>
     <p id="signme-seal-self"<?php if ($_['sealMode'] !== 'self') p(' hidden'); ?>><button type="button" id="signme-seal-regen">Create a new self-signed certificate</button> <span class="muted">Documents already sealed stay valid.</span></p>
 
+    <h4>Trusted timestamp</h4>
+    <form id="signme-tsa" class="seal-upload" data-url="<?php p($_['timestampUrl']); ?>">
+      <label class="check"><input type="checkbox" id="signme-tsa-on" <?php if ($_['tsaUrl'] !== '') p('checked'); ?>> <span>Add an RFC 3161 trusted timestamp to the seal <span class="muted">(proves when a document was sealed, and keeps the seal valid after its certificate expires)</span></span></label>
+      <label class="small-label">Timestamp service<input type="url" id="signme-tsa-url" list="signme-tsa-list" value="<?php p($_['tsaUrl'] !== '' ? $_['tsaUrl'] : 'http://timestamp.digicert.com'); ?>"></label>
+      <datalist id="signme-tsa-list"><option value="http://timestamp.digicert.com"><option value="http://timestamp.sectigo.com"><option value="https://freetsa.org/tsr"></datalist>
+      <p class="desc">Each time a document is sealed, SignMe sends only a SHA-256 fingerprint of the seal to this service, never the document. Saving sends one test request. If the service is down, documents are sealed without a timestamp and the audit trail says so.</p>
+      <p><button type="submit">Save</button></p>
+    </form>
+
     <h4>Upload your own certificate</h4>
     <form id="signme-seal-upload" class="seal-upload">
       <label class="small-label">Certificate file (.p12 or .pfx, with its private key)<input type="file" name="p12" accept=".p12,.pfx,application/x-pkcs12" required></label>

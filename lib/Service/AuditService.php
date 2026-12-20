@@ -31,6 +31,8 @@ class AuditService
         'digitally_sealed' => 'PDF digitally sealed',
         'unlocked' => 'PDF unlocked',
         'expired' => 'Envelope expired',
+        'timestamped' => 'Trusted timestamp added',
+        'timestamp_failed' => 'Trusted timestamp failed',
         'digital_seal_failed' => 'Digital seal not applied',
         'saved_to_files' => 'Signed PDF saved to Files',
         'transferred' => 'Envelope reassigned',

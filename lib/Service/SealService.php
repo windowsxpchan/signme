@@ -3,7 +3,11 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Service;
 
+use OCA\SignMe\Pdf\PdfException;
 use OCA\SignMe\Pdf\PdfSignatures;
+use OCA\SignMe\Pdf\PdfStamper;
+use OCA\SignMe\Pdf\Timestamp;
+use OCP\Http\Client\IClientService;
 use OCP\Defaults;
 use OCP\IAppConfig;
 use OCP\ITempManager;
@@ -28,7 +32,59 @@ class SealService
         private ITempManager $temp,
         private Defaults $defaults,
         private IURLGenerator $urls,
+        private IClientService $http,
     ) {
+    }
+
+    /** Result of the timestamp added by the last signing, or why it failed. */
+    public ?array $lastTimestamp = null;
+    public ?string $timestampError = null;
+
+    /** URL of the RFC 3161 timestamp service, or '' when timestamps are off. */
+    public function tsaUrl(): string
+    {
+        return $this->config->getValueString(self::APP, 'tsa_url', '');
+    }
+
+    /**
+     * Turns trusted timestamps on (after a test request to the service) or off.
+     * @return array{time: string, authority: ?string}|null the test timestamp
+     */
+    public function setTsa(bool $enabled, string $url): ?array
+    {
+        if (!$enabled) {
+            $this->config->setValueString(self::APP, 'tsa_url', '');
+            return null;
+        }
+        $url = trim($url);
+        if (!preg_match('#^https?://[^\s/]+#i', $url) || strlen($url) > 500) {
+            throw new SealException('Enter the web address of a timestamp service, starting with http:// or https://.');
+        }
+        try {
+            $t = $this->timestamp($url, random_bytes(32));
+        } catch (\Throwable $e) {
+            throw new SealException('That timestamp service did not work: ' . $e->getMessage());
+        }
+        $this->config->setValueString(self::APP, 'tsa_url', $url);
+        $i = Timestamp::info($t);
+        return ['time' => $i['time'], 'authority' => Timestamp::authority($i)];
+    }
+
+    /** Asks the timestamp service to timestamp $data (only its SHA-256 leaves this server). Returns the token. */
+    public function timestamp(string $url, string $data): string
+    {
+        $hash = hash('sha256', $data, true);
+        $nonce = random_bytes(8);
+        $resp = $this->http->newClient()->post($url, [
+            'body' => Timestamp::request($hash, $nonce),
+            'headers' => ['Content-Type' => 'application/timestamp-query', 'Accept' => 'application/timestamp-reply'],
+            'timeout' => 20,
+        ]);
+        $token = Timestamp::tokenFromResponse((string) $resp->getBody(), $hash, $nonce);
+        if (!Timestamp::verifyToken($token, $this->tempDir())) {
+            throw new PdfException('the timestamp\'s own signature does not check out');
+        }
+        return $token;
     }
 
     public function mode(): string
@@ -80,10 +136,27 @@ class SealService
         if ($s === null || $info === null) throw new SealException('No seal certificate is configured.');
         if ($info['expired']) throw new SealException('The seal certificate expired on ' . $info['validTo'] . '.');
         $key = $this->crypto->decrypt($s['key']);
+        $tsa = $this->tsaUrl();
+        $this->lastTimestamp = $this->timestampError = null;
         return [
-            'sign' => fn(string $data): string => $this->cmsSign($data, $s['cert'], $key, $s['chain']),
+            'sign' => function (string $data) use ($s, $key, $tsa): string {
+                $der = $this->cmsSign($data, $s['cert'], $key, $s['chain']);
+                if ($tsa === '') return $der;
+                // A missing timestamp never blocks sealing: the seal is applied without one and the audit trail says why.
+                try {
+                    $token = $this->timestamp($tsa, Timestamp::signatureValue($der));
+                    $i = Timestamp::info($token);
+                    $this->lastTimestamp = ['time' => $i['time'], 'authority' => Timestamp::authority($i), 'url' => $tsa];
+                    return Timestamp::embed($der, $token);
+                } catch (\Throwable $e) {
+                    $this->timestampError = $e->getMessage();
+                    return $der;
+                }
+            },
             'name' => preg_replace('/,.*$/', '', $info['subject']),
-            'info' => $info,
+            'info' => $info + ['tsa' => $tsa !== '' ? (string) parse_url($tsa, PHP_URL_HOST) : null],
+            // Room for the timestamp token and its certificates.
+            'reserve' => $tsa !== '' ? 2 * PdfStamper::SIGNATURE_RESERVE : PdfStamper::SIGNATURE_RESERVE,
         ];
     }
 

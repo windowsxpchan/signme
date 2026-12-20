@@ -36,6 +36,8 @@ class Admin implements ISettings
             'customInfo' => $this->seal->info('custom'),
             'sealModeUrl' => $this->urls->linkToRoute('signme.settings.sealMode'),
             'sealUploadUrl' => $this->urls->linkToRoute('signme.settings.sealUpload'),
+            'tsaUrl' => $this->seal->tsaUrl(),
+            'timestampUrl' => $this->urls->linkToRoute('signme.settings.timestamp'),
         ], '');
     }
 

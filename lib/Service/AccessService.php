@@ -31,6 +31,27 @@ class AccessService
         return $this->config->getValueString('signme', 'allow_external', 'yes') === 'yes';
     }
 
+    public function defaultRemindDays(): int
+    {
+        $v = $this->config->getValueInt('signme', 'default_remind_days', 3);
+        return in_array($v, ReminderService::REMIND_CHOICES, true) ? $v : 3;
+    }
+
+    public function defaultExpireDays(): int
+    {
+        $v = $this->config->getValueInt('signme', 'default_expire_days', 0);
+        return in_array($v, ReminderService::EXPIRE_CHOICES, true) ? $v : 0;
+    }
+
+    public function saveDefaults(int $remindDays, int $expireDays): void
+    {
+        if (!in_array($remindDays, ReminderService::REMIND_CHOICES, true) || !in_array($expireDays, ReminderService::EXPIRE_CHOICES, true)) {
+            throw new \InvalidArgumentException('Invalid reminder or expiry setting');
+        }
+        $this->config->setValueInt('signme', 'default_remind_days', $remindDays);
+        $this->config->setValueInt('signme', 'default_expire_days', $expireDays);
+    }
+
     public function save(array $senderGroups, array $oversightGroups, bool $allowExternal): void
     {
         $clean = fn(array $g) => json_encode(array_values(array_filter(array_unique(array_map('strval', $g)), fn($x) => $x !== '' && $this->groups->groupExists($x))));

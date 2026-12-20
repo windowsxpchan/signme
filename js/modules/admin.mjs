@@ -11,6 +11,8 @@ form.addEventListener('submit', async (e) => {
       senderGroups: picked('sender'),
       oversightGroups: picked('oversight'),
       allowExternal: form.querySelector('#signme-external').checked,
+      remindDays: Number(form.querySelector('#signme-remind').value),
+      expireDays: Number(form.querySelector('#signme-expire').value),
     });
     msg.textContent = 'Saved';
   } catch (err) {

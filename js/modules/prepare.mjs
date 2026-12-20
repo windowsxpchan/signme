@@ -162,6 +162,10 @@ protect.checked = !!cfg.protected;
 syncProtect();
 protect.addEventListener('change', () => { syncProtect(); markDirty(); if (protect.checked && !cfg.protected) protectPw.focus(); });
 protectPw.addEventListener('input', markDirty);
+$('#remind-days').value = String(cfg.remindDays ?? 0);
+$('#expire-days').value = String(cfg.expireDays ?? 0);
+$('#remind-days').addEventListener('change', markDirty);
+$('#expire-days').addEventListener('change', markDirty);
 $('#message').addEventListener('input', markDirty);
 
 // ----------------------------------------------------------------- fields
@@ -322,6 +326,8 @@ function payload() {
     title: $('#doc-title').value.trim(),
     message: $('#message').value.trim(),
     sequential: state.sequential,
+    remindDays: Number($('#remind-days').value),
+    expireDays: Number($('#expire-days').value),
     protect: $('#protect').checked,
     protectPassword: $('#protect').checked ? $('#protect-password').value : '',
     recipients: state.recipients.map((r) => r.userId

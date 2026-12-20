@@ -30,6 +30,7 @@ class AuditService
         'seal_failed' => 'Signed PDF generation failed',
         'digitally_sealed' => 'PDF digitally sealed',
         'unlocked' => 'PDF unlocked',
+        'expired' => 'Envelope expired',
         'digital_seal_failed' => 'Digital seal not applied',
         'saved_to_files' => 'Signed PDF saved to Files',
         'transferred' => 'Envelope reassigned',

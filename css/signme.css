@@ -63,7 +63,7 @@
 .signme .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; background: var(--sm-bg2); color: var(--sm-muted); white-space: nowrap; }
 .signme .badge.sent, .signme .badge.viewed { background: color-mix(in srgb, var(--sm-brand) 15%, transparent); color: var(--sm-brand); }
 .signme .badge.completed, .signme .badge.signed { background: color-mix(in srgb, var(--sm-ok) 15%, transparent); color: var(--sm-ok); }
-.signme .badge.declined, .signme .badge.voided { background: color-mix(in srgb, var(--sm-err) 12%, transparent); color: var(--sm-err); }
+.signme .badge.declined, .signme .badge.voided, .signme .badge.expired { background: color-mix(in srgb, var(--sm-err) 12%, transparent); color: var(--sm-err); }
 .signme .badge.action { background: var(--sm-warn); color: #fff; }
 .signme .progress { height: 5px; background: var(--sm-bg2); border-radius: 99px; overflow: hidden; margin: 4px 0 2px; max-width: 160px; }
 .signme .progress i { display: block; height: 100%; background: var(--sm-brand); transition: width .3s; }
@@ -234,7 +234,7 @@ body.signme-placing .signme .field-layer { cursor: crosshair; }
 /* Readable status colours in light and dark themes */
 .signme .badge.sent, .signme .badge.viewed { color: var(--color-primary-element-light-text, var(--sm-brand)); background: var(--color-primary-element-light, color-mix(in srgb, var(--sm-brand) 15%, transparent)); }
 .signme .badge.completed, .signme .badge.signed { color: var(--color-success-text, var(--sm-ok)); background: color-mix(in srgb, var(--color-success-text, var(--sm-ok)) 14%, transparent); }
-.signme .badge.declined, .signme .badge.voided { color: var(--color-error-text, var(--sm-err)); background: color-mix(in srgb, var(--color-error-text, var(--sm-err)) 12%, transparent); }
+.signme .badge.declined, .signme .badge.voided, .signme .badge.expired { color: var(--color-error-text, var(--sm-err)); background: color-mix(in srgb, var(--color-error-text, var(--sm-err)) 12%, transparent); }
 .signme .badge.action { background: var(--color-warning-text, var(--sm-warn)); }
 
 /* Keep long hashes inside the cards */
@@ -261,4 +261,4 @@ body.signme-placing .signme .field-layer { cursor: crosshair; }
 .signme .pw-form input[type=password] { flex: 1 1 220px; max-width: 320px; margin: 0; }
 .signme .protect-box { margin-top: 6px; }
 .signme .protect-box input { width: 100%; margin: 0 0 4px; }
-.signme .protect-box p { margin: 0; }
+.signme .protect-box p { margin: 0; }.signme-admin .inline-select { max-width: 320px; margin-bottom: 10px; }

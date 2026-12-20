@@ -38,6 +38,13 @@ use OCA\SignMe\Service\View;
     </div>
 
     <div class="side-section">
+      <h3>Reminders and expiry</h3>
+      <label class="small-label">Remind people who haven't signed<select id="remind-days"><option value="0"><?php p(\OCA\SignMe\Service\ReminderService::remindLabel(0)); ?></option><option value="1"><?php p(\OCA\SignMe\Service\ReminderService::remindLabel(1)); ?></option><option value="2"><?php p(\OCA\SignMe\Service\ReminderService::remindLabel(2)); ?></option><option value="3"><?php p(\OCA\SignMe\Service\ReminderService::remindLabel(3)); ?></option><option value="7"><?php p(\OCA\SignMe\Service\ReminderService::remindLabel(7)); ?></option></select></label>
+      <label class="small-label">Request expires<select id="expire-days"><option value="0"><?php p(\OCA\SignMe\Service\ReminderService::expireLabel(0)); ?></option><option value="7"><?php p(\OCA\SignMe\Service\ReminderService::expireLabel(7)); ?></option><option value="14"><?php p(\OCA\SignMe\Service\ReminderService::expireLabel(14)); ?></option><option value="30"><?php p(\OCA\SignMe\Service\ReminderService::expireLabel(30)); ?></option><option value="60"><?php p(\OCA\SignMe\Service\ReminderService::expireLabel(60)); ?></option><option value="90"><?php p(\OCA\SignMe\Service\ReminderService::expireLabel(90)); ?></option></select></label>
+      <p class="muted small">Reminders go to whoever's turn it is, up to 10 times each. When a request expires, nobody can sign it any more.</p>
+    </div>
+
+    <div class="side-section">
       <label class="check"><input type="checkbox" id="protect"> Password-protect the signed PDF</label>
       <div id="protect-box" class="protect-box" hidden>
         <input type="password" id="protect-password" maxlength="127" autocomplete="new-password" aria-label="Password for the signed PDF">

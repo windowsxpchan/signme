@@ -102,7 +102,7 @@ class PageController extends Controller
         if (!in_array($view, $views, true) || ($view === 'all' && !$canOversee) || (in_array($view, ['sent', 'drafts'], true) && !$canSend && !$this->store->envelopesOwnedBy($uid))) {
             $view = 'inbox';
         }
-        $statuses = ['sent', 'completed', 'declined', 'voided'];
+        $statuses = ['sent', 'completed', 'declined', 'voided', 'expired'];
         $status = in_array($status, $statuses, true) ? $status : '';
 
         $rows = match ($view) {
@@ -214,6 +214,8 @@ class PageController extends Controller
                 'message' => (string) $env['message'],
                 'sequential' => (bool) $env['sequential'],
                 'protected' => !empty($env['output_password']),
+                'remindDays' => (int) $env['remind_days'],
+                'expireDays' => (int) $env['expire_days'],
                 'recipients' => array_map(fn($r) => [
                     'id' => (int) $r['id'], 'userId' => $r['user_id'], 'name' => $r['name'], 'email' => (string) $r['email'], 'order' => (int) $r['routing_order'],
                 ], $recipients),

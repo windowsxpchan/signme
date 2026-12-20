@@ -36,6 +36,7 @@ class Provider implements IProvider
             'you_signed' => [$l->t('You signed {document}'), ['document' => $doc]],
             'recipient_signed' => [$l->t('{name} signed {document}'), ['name' => $name, 'document' => $doc]],
             'recipient_declined' => [$l->t('{name} declined to sign {document}'), ['name' => $name, 'document' => $doc]],
+            'envelope_expired' => [$l->t('{document} expired before everyone signed'), ['document' => $doc]],
             'envelope_completed' => [$l->t('Everyone has signed {document}'), ['document' => $doc]],
             default => throw new UnknownActivityException(),
         };

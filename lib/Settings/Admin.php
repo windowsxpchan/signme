@@ -28,6 +28,8 @@ class Admin implements ISettings
             'senderGroups' => $this->access->senderGroups(),
             'oversightGroups' => $this->access->oversightGroups(),
             'allowExternal' => $this->access->allowExternal(),
+            'remindDays' => $this->access->defaultRemindDays(),
+            'expireDays' => $this->access->defaultExpireDays(),
             'saveUrl' => $this->urls->linkToRoute('signme.settings.save'),
             'sealMode' => $this->seal->mode(),
             'sealInfo' => $this->seal->info(),

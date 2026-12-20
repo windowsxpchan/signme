@@ -87,6 +87,7 @@ class SignController extends Controller
                 $r['status'] === 'signed' => 'signed',
                 $r['status'] === 'declined' || $env['status'] === 'declined' => 'declined',
                 $env['status'] === 'voided' => 'voided',
+                $env['status'] === 'expired' => 'expired',
                 default => 'waiting',
             };
             $params = [

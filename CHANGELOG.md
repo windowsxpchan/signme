@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 – 2026-12-20
+
+- **Scheduled reminders.** Senders choose to remind anyone who hasn't signed every day, every 2 or 3 days, or every week, up to 10 times per signer. Reminders go only to whoever's turn it is, and the audit trail marks them as automatic.
+- **Expiry dates.** Requests can expire 7, 14, 30, 60 or 90 days after sending. An expired envelope can no longer be signed; the sender and signers are notified and emailed, and signing links show that the request expired.
+- Signing emails mention the expiry date.
+- Admins set the default reminder schedule and expiry for new envelopes under *Administration settings → SignMe*.
+- New *Expired* status and filter in the envelope list, search, notifications and activity stream.
+- An hourly background job does the work; a database migration adds the new settings.
+
 ## 1.1.0 – 2026-12-19
 
 - **Digital seal.** Completed PDFs are signed with a certificate-based PDF digital signature that covers the whole file. PDF readers show who sealed the document and flag any change made afterwards.

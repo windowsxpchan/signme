@@ -93,6 +93,14 @@ class Store
         return $this->one(self::E, ['id' => $id]);
     }
 
+    /** @return array[] */
+    public function envelopesWithStatus(string $status): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::E)->where($qb->expr()->eq('status', $qb->createNamedParameter($status)));
+        return $this->all($qb);
+    }
+
     public function envelopeByUid(string $uid): ?array
     {
         return $this->one(self::E, ['uid' => $uid]);

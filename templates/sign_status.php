@@ -9,6 +9,7 @@ $states = [
         . (!empty($env['output_password']) ? ' The signed PDF is password-protected: ask the sender for the password.' : '')],
     'declined' => ['⛔', 'Declined', 'Signing of "' . $env['title'] . '" was declined, so the envelope was cancelled.'],
     'voided' => ['⛔', 'Voided', $owner['name'] . ' has voided "' . $env['title'] . '". No further action is needed.'],
+    'expired' => ['⌛', 'Expired', 'The request to sign "' . $env['title'] . '" has expired. If you still need to sign it, ask ' . $owner['name'] . ' to send it again.'],
     'waiting' => ['⏳', 'Not your turn yet', 'This document is signed in order. You will be notified when it is your turn to sign "' . $env['title'] . '".'],
 ];
 [$icon, $title, $text] = $states[$_['state']] ?? $states['waiting'];

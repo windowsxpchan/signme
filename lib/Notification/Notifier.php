@@ -71,10 +71,12 @@ class Notifier implements INotifier
             case 'completed':
             case 'declined':
             case 'voided':
+            case 'expired':
                 $text = match ($n->getSubject()) {
                     'completed' => $l->t('Everyone has signed {document}'),
                     'declined' => $l->t('{name} declined to sign {document}'),
                     'voided' => $l->t('{document} was voided by the sender'),
+                    'expired' => $l->t('{document} expired before everyone signed'),
                 };
                 $name = (string) ($p['name'] ?? '');
                 $n->setRichSubject($text, ['document' => $doc] + ($name !== '' ? ['name' => ['type' => 'highlight', 'id' => 'name', 'name' => $name]] : []));

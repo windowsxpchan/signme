@@ -16,7 +16,7 @@ use OCP\Search\SearchResultEntry;
 /** Finds envelopes by title in the unified search. */
 class EnvelopeSearch implements IProvider
 {
-    private const STATUS = ['draft' => 'Draft', 'sent' => 'Waiting for signatures', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided'];
+    private const STATUS = ['draft' => 'Draft', 'sent' => 'Waiting for signatures', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided', 'expired' => 'Expired'];
 
     public function __construct(private IL10N $l, private IURLGenerator $urls, private Store $store, private AccessService $access)
     {

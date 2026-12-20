@@ -28,6 +28,7 @@ class EnvelopeService
         private IUserManager $users,
         private LoggerInterface $logger,
         private ICrypto $crypto,
+        private AccessService $access,
     ) {
     }
 
@@ -102,6 +103,8 @@ class EnvelopeService
             'message' => '',
             'status' => 'draft',
             'sequential' => 0,
+            'remind_days' => $this->access->defaultRemindDays(),
+            'expire_days' => $this->access->defaultExpireDays(),
             'original_name' => mb_substr($fileName, 0, 250),
             'original_sha256' => hash('sha256', $bytes),
             'upload_sha256' => $unlocked !== null ? hash('sha256', $upload) : null,
@@ -172,6 +175,11 @@ class EnvelopeService
             $outputPassword = $this->crypto->encrypt($newPassword);
         } elseif (empty($outputPassword)) {
             throw new \DomainException('Enter a password for the signed PDF, or turn off password protection.');
+        }
+        $remindDays = (int) ($in['remindDays'] ?? $env['remind_days'] ?? 0);
+        $expireDays = (int) ($in['expireDays'] ?? $env['expire_days'] ?? 0);
+        if (!in_array($remindDays, ReminderService::REMIND_CHOICES, true) || !in_array($expireDays, ReminderService::EXPIRE_CHOICES, true)) {
+            throw new \DomainException('Choose a reminder schedule and expiry from the lists.');
         }
         if (count($recipients) > 50) {
             throw new \DomainException('Up to 50 recipients are supported.');
@@ -257,6 +265,7 @@ class EnvelopeService
             $this->store->update(Store::E, (int) $env['id'], [
                 'title' => $title, 'message' => $message, 'sequential' => !empty($in['sequential']) ? 1 : 0,
                 'output_password' => $outputPassword,
+                'remind_days' => $remindDays, 'expire_days' => $expireDays,
             ]);
             $db->commit();
         } catch (\Throwable $e) {
@@ -281,12 +290,15 @@ class EnvelopeService
                 throw new \DomainException("Place at least one signature field for {$r['name']}.");
             }
         }
-        if ($this->store->update(Store::E, (int) $env['id'], ['status' => 'sent', 'sent_at' => Util::now()], ['draft']) !== 1) {
+        $expiresAt = (int) $env['expire_days'] > 0 ? gmdate('Y-m-d\TH:i:s\Z', time() + (int) $env['expire_days'] * 86400) : null;
+        if ($this->store->update(Store::E, (int) $env['id'], ['status' => 'sent', 'sent_at' => Util::now(), 'expires_at' => $expiresAt], ['draft']) !== 1) {
             throw new \DomainException('This envelope has already been sent.');
         }
         $names = implode(', ', array_map([self::class, 'who'], $recips));
         $this->audit->log((int) $env['id'], null, 'sent', 'Sent for signature to ' . $names . ($env['sequential'] ? ' (in signing order)' : '')
-            . (!empty($env['output_password']) ? '. The signed PDF will be password-protected.' : ''));
+            . (!empty($env['output_password']) ? '. The signed PDF will be password-protected.' : '')
+            . ((int) $env['remind_days'] > 0 ? '. Automatic reminders: ' . strtolower(ReminderService::remindLabel((int) $env['remind_days'])) . '.' : '')
+            . ($expiresAt !== null ? ' Expires ' . Util::fmtTime($expiresAt) . '.' : ''));
         $env = $this->store->envelope((int) $env['id']);
         $this->notify->activity($env['owner_uid'], $env['owner_uid'], 'envelope_sent', ['title' => $env['title'], 'count' => count($recips)], $env);
         $this->routeNext((int) $env['id']);
@@ -319,10 +331,13 @@ class EnvelopeService
      * their signing page (sign-in required). Outside people get a fresh private link by email,
      * which invalidates any previous link.
      */
-    public function invite(array $env, array $r, bool $reminder): void
+    public function invite(array $env, array $r, bool $reminder, bool $auto = false): void
     {
         $owner = $this->owner($env);
         $data = ['sent_at' => Util::now()];
+        if ($reminder) {
+            $data['reminders_sent'] = (int) ($r['reminders_sent'] ?? 0) + 1;
+        }
         if ($r['status'] === 'created') {
             $data['status'] = 'sent';
         }
@@ -340,7 +355,9 @@ class EnvelopeService
         $text = ($reminder ? 'Reminder: ' : '') . "{$owner['name']}" . ($owner['email'] ? " ({$owner['email']})" : '')
             . " sent you a document to review and sign: \"{$env['title']}\"."
             . ($env['message'] !== '' && $env['message'] !== null ? "\n\nMessage from {$owner['name']}:\n{$env['message']}" : '')
+            . (!empty($env['expires_at']) ? "\n\nThis request expires on " . Util::fmtTime($env['expires_at']) . '.' : '')
             . ($token !== null ? "\n\nThis link is personal to you. Do not forward it." : "\n\nYou will be asked to sign in to Nextcloud.");
+        $remindWhat = $auto ? 'Automatic reminder sent to ' : 'Reminder sent to ';
 
         if (!empty($r['user_id'])) {
             $params = ['title' => $env['title'], 'sender' => $owner['uid'], 'rid' => (int) $r['id']];
@@ -350,7 +367,7 @@ class EnvelopeService
             $this->notify->notify($r['user_id'], $reminder ? 'sign_reminder' : 'sign_request', 'signme_request', (string) $r['id'], $params);
             $this->notify->activity($r['user_id'], $owner['uid'], 'request_received', ['title' => $env['title'], 'sender' => $owner['uid']], $env);
             $this->audit->log((int) $env['id'], (int) $r['id'], $reminder ? 'reminder_sent' : 'notified',
-                ($reminder ? 'Reminder sent to ' : 'Signing request sent in Nextcloud to ') . self::who($r));
+                ($reminder ? $remindWhat : 'Signing request sent in Nextcloud to ') . self::who($r));
             if ($r['email'] !== '') {
                 $this->notify->tryMail($r['email'], $r['name'], $subject, $text, $link, 'Review and sign');
             }
@@ -359,7 +376,7 @@ class EnvelopeService
 
         try {
             $this->notify->mail($r['email'], $r['name'], $subject, $text, $link, 'Review and sign');
-            $this->audit->log((int) $env['id'], (int) $r['id'], $reminder ? 'reminder_sent' : 'email_sent', 'Signing link emailed to ' . self::who($r));
+            $this->audit->log((int) $env['id'], (int) $r['id'], $reminder ? 'reminder_sent' : 'email_sent', ($reminder ? ($auto ? 'Automatic reminder with a new signing link emailed to ' : 'Reminder with a new signing link emailed to ') : 'Signing link emailed to ') . self::who($r));
         } catch (\Throwable $e) {
             $this->audit->log((int) $env['id'], (int) $r['id'], 'email_failed', "Could not email {$r['email']}: " . $e->getMessage());
         }
@@ -623,6 +640,36 @@ class EnvelopeService
             $this->notify->tryMail((string) $r['email'], $r['name'], "Voided: {$env['title']}",
                 "The sender has voided \"{$env['title']}\". No further action is needed." . ($reason !== '' ? "\n\nReason: $reason" : ''));
         }
+    }
+
+    /** Called by the background job once an envelope passes its expiry date. */
+    public function expire(array $env): bool
+    {
+        if ($this->store->update(Store::E, (int) $env['id'], ['status' => 'expired'], ['sent']) !== 1) {
+            return false;
+        }
+        $recips = $this->recipients((int) $env['id']);
+        $missing = array_map([self::class, 'who'], array_filter($recips, fn($r) => $r['status'] !== 'signed'));
+        $this->audit->log((int) $env['id'], null, 'expired', 'The envelope expired on ' . Util::fmtTime((string) $env['expires_at'])
+            . ' before everyone had signed. Not signed: ' . implode(', ', $missing) . '.');
+        $this->dismissOpenRequests((int) $env['id']);
+        $owner = $this->owner($env);
+        $this->notify->notify($owner['uid'], 'expired', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
+        $this->notify->activity($owner['uid'], null, 'envelope_expired', ['title' => $env['title']], $env);
+        $this->notify->tryMail($owner['email'], $owner['name'], "Expired: {$env['title']}",
+            "\"{$env['title']}\" expired before everyone had signed.\n\nNot signed: " . implode(', ', $missing) . "\n\nTo try again, send the document in a new envelope.",
+            $this->notify->url('page.show', ['uid' => $env['uid']]), 'View envelope');
+        foreach ($recips as $r) {
+            if (!in_array($r['status'], ['sent', 'viewed', 'signed'], true)) {
+                continue;
+            }
+            if (!empty($r['user_id'])) {
+                $this->notify->notify($r['user_id'], 'expired', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
+            }
+            $this->notify->tryMail((string) $r['email'], $r['name'], "Expired: {$env['title']}",
+                "The signing request for \"{$env['title']}\" from {$owner['name']} has expired. No further action is needed.");
+        }
+        return true;
     }
 
     private function dismissOpenRequests(int $envId): void

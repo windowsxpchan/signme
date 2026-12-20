@@ -6,7 +6,7 @@ namespace OCA\SignMe\Service;
 /** Small helpers for templates. */
 final class View
 {
-    public const ENV_STATUS = ['draft' => 'Draft', 'sent' => 'Waiting for signatures', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided'];
+    public const ENV_STATUS = ['draft' => 'Draft', 'sent' => 'Waiting for signatures', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided', 'expired' => 'Expired'];
     public const REC_STATUS = ['created' => 'Not sent yet', 'sent' => 'Notified', 'viewed' => 'Viewed', 'signed' => 'Signed', 'declined' => 'Declined'];
 
     public static function badge(string $status, bool $recipient = false): string

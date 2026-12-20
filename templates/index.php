@@ -8,7 +8,7 @@ $tab = function (string $view, string $label, ?int $count = null) use ($u, $_) {
     $c = $count ? '<span class="count">' . (int) $count . '</span>' : '';
     return '<a' . $cls . ' href="' . Util::h($u->linkToRoute('signme.page.index', ['view' => $view])) . '">' . Util::h($label) . $c . '</a>';
 };
-$filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided'];
+$filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided', 'expired' => 'Expired'];
 ?>
 <div id="app-content" class="signme">
 <div class="signme-page">

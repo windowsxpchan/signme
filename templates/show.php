@@ -66,6 +66,10 @@ $uid = $env['uid'];
       <?php if ($env['final_sha256']): ?><dt>Signed PDF SHA-256</dt><dd class="mono"><?php p($env['final_sha256']); ?></dd><?php endif; ?>
       <?php if (!empty($env['upload_sha256'])): ?><dt>Uploaded file SHA-256</dt><dd class="mono"><?php p($env['upload_sha256']); ?> <span class="muted">(protected; unlocked for signing)</span></dd><?php endif; ?>
       <dt>Signing order</dt><dd><?php p($env['sequential'] ? 'Sequential' : 'Any order'); ?></dd>
+      <?php if ($env['status'] !== 'draft'): ?>
+      <dt>Reminders</dt><dd><?php p(\OCA\SignMe\Service\ReminderService::remindLabel((int) $env['remind_days'])); ?><?php if ($env['status'] === 'sent' && (int) $env['remind_days'] > 0): ?> <span class="muted">(automatic, to whoever hasn't signed yet)</span><?php endif; ?></dd>
+      <dt>Expires</dt><dd><?php p(!empty($env['expires_at']) ? Util::fmtTime($env['expires_at']) : 'Never'); ?></dd>
+      <?php endif; ?>
       <dt>Signed PDF</dt><dd><?php p(!empty($env['output_password']) ? 'Password-protected (AES-256) with the password chosen when sending' : 'Not password-protected'); ?></dd>
       <?php if ((string) $env['message'] !== ''): ?><dt>Message</dt><dd><?php p($env['message']); ?></dd><?php endif; ?>
       <dt>Audit trail</dt><dd><?php p($_['chainOk'] ? '✔ Intact (hash chain verified)' : '✖ The hash chain does not verify. The audit trail may have been altered.'); ?></dd>

@@ -14,7 +14,7 @@
 * **Oversight**: administrators choose who may send and which groups can see every envelope the organisation sends.
 
 Signatures are simple electronic signatures (consent + audit trail), not certificate-based digital signatures.]]></description>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <licence>mit</licence>
     <author>SignMe contributors</author>
     <namespace>SignMe</namespace>
@@ -32,6 +32,9 @@ Signatures are simple electronic signatures (consent + audit trail), not certifi
         <lib>zlib</lib>
         <nextcloud min-version="33" max-version="35"/>
     </dependencies>
+    <background-jobs>
+        <job>OCA\SignMe\BackgroundJob\Reminders</job>
+    </background-jobs>
     <settings>
         <admin>OCA\SignMe\Settings\Admin</admin>
         <admin-section>OCA\SignMe\Settings\AdminSection</admin-section>

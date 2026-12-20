@@ -19,8 +19,13 @@ class SettingsController extends Controller
         parent::__construct('signme', $request);
     }
 
-    public function save(array $senderGroups = [], array $oversightGroups = [], bool $allowExternal = true): JSONResponse
+    public function save(array $senderGroups = [], array $oversightGroups = [], bool $allowExternal = true, int $remindDays = 3, int $expireDays = 0): JSONResponse
     {
+        try {
+            $this->access->saveDefaults($remindDays, $expireDays);
+        } catch (\InvalidArgumentException $e) {
+            return new JSONResponse(['ok' => false, 'error' => $e->getMessage()], 400);
+        }
         $this->access->save($senderGroups, $oversightGroups, $allowExternal);
         return new JSONResponse(['ok' => true]);
     }

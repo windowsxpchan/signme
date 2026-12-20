@@ -42,6 +42,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 | 🧩 Integration | **Files, notifications, activity, dashboard, search** | Plug-ins and connectors |
 | 🔏 Digital seal | **Certificate-based PDF signature, your own certificate or a generated one** | Vendor's certificate |
 | 🔑 Password-protected PDFs | **Open protected PDFs, lock signed copies with AES-256** | Varies by plan |
+| ⏰ Reminders and expiry | **Automatic reminders and expiry dates, included** | Varies by plan |
 
 ## 🚀 Features
 
@@ -49,6 +50,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **🎯 Click-to-place fields.** Signature, initials, date signed, full name, text and checkbox fields, colour-coded per signer.
 - **👥 Sign with colleagues or anyone.** Pick Nextcloud users (search follows your sharing settings) or invite outside people by email. They need no account.
 - **🔢 Any order or signing in order.** Each signer is notified when it's their turn.
+- **⏰ Automatic reminders and expiry.** Remind whoever hasn't signed every day, every few days or every week, and let requests expire after 7 to 90 days. Admins set the defaults; senders can change them for each envelope.
 - **✍️ Draw or type a signature.** Works with a mouse, trackpad, touch screen or stylus.
 - **📄 Signed copies land in Files.** The finished PDF is saved next to the original and in each signer's *Signed documents* folder. Outside signers get a download link by email.
 - **🧾 Certificate of completion.** Every signed PDF ends with pages listing the signers, their signatures and the full audit trail.
@@ -105,10 +107,12 @@ sudo -u www-data php ../occ app:enable signme
 
 Then open **Administration settings → SignMe** to choose who can send, and you're ready to go. There is no build step.
 
+Automatic reminders and expiry run as a Nextcloud background job every hour. Use **Cron** as the background-jobs mode (*Administration settings → Basic settings*) so they run on time even when nobody is using Nextcloud.
+
 ## ⚙️ How it works
 
 1. **Send.** Choose *Request signatures* on a PDF in Files, add signers, place fields and send.
-2. **Notify.** Nextcloud users get a notification, an activity entry and an email. Outside signers get a private email link.
+2. **Notify.** Nextcloud users get a notification, an activity entry and an email. Outside signers get a private email link. Anyone who hasn't signed gets reminders on the schedule the sender chose, and the request expires on its expiry date.
 3. **Sign.** Each signer accepts the electronic-signature consent, fills their fields and finishes.
 4. **Seal.** When everyone has signed, SignMe stamps the fields onto the PDF, adds a certificate of completion, seals the PDF with a digital signature, records the SHA-256 of the result and saves the copies.
 5. **Verify.** Anyone can later check a copy against the recorded fingerprint, or open it in a PDF reader to check the digital seal.
@@ -161,8 +165,8 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 - [ ] Trusted timestamps (RFC 3161) on the seal
 - [ ] Templates for documents you send often
 - [ ] Translations
-- [ ] Scheduled reminders
 - [x] Password-protected PDFs: open protected uploads, protect signed copies (1.1.0)
+- [x] Scheduled reminders and expiry dates (1.2.0)
 
 ## 🤝 Contributing
 

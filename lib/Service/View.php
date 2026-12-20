@@ -6,12 +6,34 @@ namespace OCA\SignMe\Service;
 /** Small helpers for templates. */
 final class View
 {
-    public const ENV_STATUS = ['draft' => 'Draft', 'sent' => 'Waiting for signatures', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided', 'expired' => 'Expired'];
-    public const REC_STATUS = ['created' => 'Not sent yet', 'sent' => 'Notified', 'viewed' => 'Viewed', 'signed' => 'Signed', 'declined' => 'Declined'];
+    public static function envStatus(string $status): string
+    {
+        return match ($status) {
+            'draft' => L::t('Draft'),
+            'sent' => L::t('Waiting for signatures'),
+            'completed' => L::t('Completed'),
+            'declined' => L::t('Declined'),
+            'voided' => L::t('Voided'),
+            'expired' => L::t('Expired'),
+            default => $status,
+        };
+    }
+
+    public static function recipientStatus(string $status): string
+    {
+        return match ($status) {
+            'created' => L::t('Not sent yet'),
+            'sent' => L::t('Notified'),
+            'viewed' => L::t('Viewed'),
+            'signed' => L::t('Signed'),
+            'declined' => L::t('Declined'),
+            default => $status,
+        };
+    }
 
     public static function badge(string $status, bool $recipient = false): string
     {
-        $label = ($recipient ? self::REC_STATUS : self::ENV_STATUS)[$status] ?? $status;
+        $label = $recipient ? self::recipientStatus($status) : self::envStatus($status);
         return '<span class="badge ' . Util::h($status) . '">' . Util::h($label) . '</span>';
     }
 
@@ -22,6 +44,11 @@ final class View
 
     public static function date(?string $t): string
     {
-        return $t ? gmdate('M j, Y', (int) strtotime($t)) : '—';
+        return L::date($t);
+    }
+
+    public static function time(?string $t): string
+    {
+        return L::time($t);
     }
 }

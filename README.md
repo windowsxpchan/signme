@@ -16,6 +16,7 @@
   <img alt="PHP 8.1+" src="https://img.shields.io/badge/PHP-8.1%2B-777bb4?style=for-the-badge&logo=php&logoColor=white">
   <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-zero-success?style=for-the-badge">
   <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-orange?style=for-the-badge">
+  <img alt="10 languages" src="https://img.shields.io/badge/languages-10-blueviolet?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -61,6 +62,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **🔐 Tamper-evident audit trail.** Every event is recorded with time and IP address, in a SHA-256 hash chain that shows if anything was altered.
 - **✅ Verify any copy.** Check that a PDF is an unmodified completed document, from Files or from a public verification page.
 - **🔔 Fully integrated.** Notifications, activity stream, emails, a Dashboard widget and unified search.
+- **🌍 10 languages.** English, German, French, Spanish, Dutch, Italian, Brazilian Portuguese, Polish, Japanese and Simplified Chinese. Everyone sees SignMe in their own Nextcloud language, emails go out in each recipient's language, and outside signers get the sender's.
 - **🛡️ Admin controls.** Choose which groups may send, which groups oversee every envelope, and whether outside signers are allowed.
 - **🪶 Zero dependencies.** Pure PHP with its own PDF engine. No Composer packages and no external services. PDF.js is bundled for viewing.
 
@@ -167,13 +169,23 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 - [x] Certificate-based digital seal on completed PDFs (1.1.0)
 - [x] Trusted timestamps (RFC 3161) on the seal (1.3.0)
 - [x] Templates for documents you send often (1.4.0)
-- [ ] Translations
 - [x] Password-protected PDFs: open protected uploads, protect signed copies (1.1.0)
 - [x] Scheduled reminders and expiry dates (1.2.0)
+- [x] Translations: 9 languages besides English (1.5.0)
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome. The code is plain PHP and ES modules with no build step: link the folder into `apps/signme` of a test Nextcloud and start hacking. Please run `php -l` on changed files , `php tests/seal_test.php`, `php tests/crypt_test.php` and `php tests/timestamp_test.php` before opening a pull request. CI does the same.
+Issues and pull requests are welcome. The code is plain PHP and ES modules with no build step: link the folder into `apps/signme` of a test Nextcloud and start hacking. Please run `php -l` on changed files, `php tests/seal_test.php`, `php tests/crypt_test.php`, `php tests/timestamp_test.php` and `php tests/l10n.php --check` before opening a pull request. CI does the same.
+
+### 🌍 Translating
+
+Translations live in `l10n/<language>.json`. To add or update one:
+
+1. Run `php tests/l10n.php --keys > l10n/<code>.json`, using a Nextcloud language code such as `sv` or `pt_PT`. This writes every English string with an empty translation. Fill them in, and set `pluralForm` to Nextcloud's rule for that language (copy it from the same file in Nextcloud's `core/l10n` folder).
+2. Keep placeholders such as `%s`, `%1$s`, `%n` and `{name}` exactly as they are.
+3. Run `php tests/l10n.php`. It reports missing or unused strings, placeholder mistakes and wrong plural counts, and writes the matching `l10n/<code>.js` file.
+
+The certificate of completion and the audit trail entries stay in English on purpose: they are part of the signed record, and the PDF's built-in fonts can't show every script.
 
 ## 📄 License
 

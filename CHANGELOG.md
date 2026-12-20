@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 – 2026-12-20
+
+- **Translations.** SignMe is now fully translatable and ships in German, French, Spanish, Dutch, Italian, Brazilian Portuguese, Polish, Japanese and Simplified Chinese, alongside English.
+- Every page, dialog, the Files actions, notifications, activity, search results, the Dashboard widget and the admin settings follow each person's Nextcloud language. Dates use Nextcloud's date format for that language.
+- Emails go out in each recipient's Nextcloud language. Outside signers get the sender's language.
+- The certificate of completion and the audit trail entries stay in English on purpose: they are part of the signed record, and the PDF's built-in fonts can't show every script.
+- New `tests/l10n.php` finds every translatable string, checks each translation for missing strings, placeholder mistakes and plural forms, and builds the `l10n/*.js` files. CI runs it.
+
 ## 1.4.0 – 2026-12-20
 
 - **Templates.** Choose *Save as template* in the sidebar while preparing a document. A template keeps the PDF, fields, signing order, reminder and expiry settings, password protection choice and message.

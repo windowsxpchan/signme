@@ -8,7 +8,7 @@ const url = (tpl, card) => tpl.replace('__UID__', card.dataset.uid);
 document.querySelectorAll('.tpl-card').forEach((card) => {
   card.querySelector('.tpl-use').addEventListener('click', async (e) => {
     e.target.disabled = true;
-    show('Creating a draft from the template…', 'info');
+    show(t('signme', 'Creating a draft from the template…'), 'info');
     try {
       location.href = (await postJson(url(cfg.useUrl, card))).redirect;
     } catch (err) {
@@ -29,7 +29,7 @@ document.querySelectorAll('.tpl-card').forEach((card) => {
     } catch (err) { show(err.message, 'err'); }
   });
   form.querySelector('.tpl-delete').addEventListener('click', async () => {
-    if (!confirm(`Delete the template “${card.querySelector('h3').textContent}”? Envelopes already created from it are not affected.`)) return;
+    if (!confirm(t('signme', 'Delete the template "{name}"? Envelopes already created from it are not affected.', { name: card.querySelector('h3').textContent }, undefined, { escape: false }))) return;
     try {
       await postJson(url(cfg.deleteUrl, card));
       location.reload();

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Controller;
 
+use OCA\SignMe\Service\L;
 use OCA\SignMe\Db\Store;
 use OCA\SignMe\Service\AccessService;
 use OCA\SignMe\Service\TemplateService;
@@ -41,11 +42,11 @@ class TemplateController extends Controller
     {
         $me = $this->me();
         if (!$this->access->canSend($me)) {
-            return $this->fail('Your administrator has limited who can send documents for signature.', Http::STATUS_FORBIDDEN);
+            return $this->fail(L::t('Your administrator has limited who can send documents for signature.'), Http::STATUS_FORBIDDEN);
         }
         $t = $this->templates->usable($me, $uid);
         if (!$t) {
-            return $this->fail('That template does not exist, or it is not shared with you.', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('That template does not exist, or it is not shared with you.'), Http::STATUS_NOT_FOUND);
         }
         try {
             $env = $this->templates->createDraft($me, $t, $this->access->allowExternal());
@@ -64,14 +65,14 @@ class TemplateController extends Controller
         $me = $this->me();
         $env = $this->store->envelopeByUid($uid);
         if (!$env || $env['owner_uid'] !== $me->getUID()) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         $existing = null;
         if ($update) {
             $from = $this->templates->byId($env['template_id'] !== null ? (int) $env['template_id'] : null);
             $existing = $from ? $this->templates->owned($me, $from['uid']) : null;
             if (!$existing) {
-                return $this->fail('Only the owner of a template can update it. Save a new template instead.', Http::STATUS_FORBIDDEN);
+                return $this->fail(L::t('Only the owner of a template can update it. Save a new template instead.'), Http::STATUS_FORBIDDEN);
             }
             if ($name === '') $name = $existing['name'];
         }
@@ -89,7 +90,7 @@ class TemplateController extends Controller
     {
         $t = $this->templates->owned($this->me(), $uid);
         if (!$t) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         try {
             $this->templates->update($this->me(), $t, $name, $groups);
@@ -104,7 +105,7 @@ class TemplateController extends Controller
     {
         $t = $this->templates->owned($this->me(), $uid);
         if (!$t) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         $this->templates->delete($t);
         return new JSONResponse(['ok' => true]);

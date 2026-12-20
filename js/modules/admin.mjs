@@ -5,7 +5,7 @@ const msg = document.getElementById('signme-admin-msg');
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const picked = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
-  msg.textContent = 'Saving…';
+  msg.textContent = t('signme', 'Saving…');
   try {
     await postJson(form.dataset.url, {
       senderGroups: picked('sender'),
@@ -14,7 +14,7 @@ form.addEventListener('submit', async (e) => {
       remindDays: Number(form.querySelector('#signme-remind').value),
       expireDays: Number(form.querySelector('#signme-expire').value),
     });
-    msg.textContent = 'Saved';
+    msg.textContent = t('signme', 'Saved');
   } catch (err) {
     msg.textContent = err.message;
   }
@@ -38,10 +38,10 @@ const showInfo = (data) => {
   document.getElementById('signme-seal-self').hidden = data.mode !== 'self';
 };
 const setMode = async (mode, regenerate = false) => {
-  sealMsg.textContent = mode === 'self' ? 'Working… (creating a certificate can take a few seconds)' : 'Saving…';
+  sealMsg.textContent = mode === 'self' ? t('signme', 'Working… (creating a certificate can take a few seconds)') : t('signme', 'Saving…');
   try {
     showInfo(await postJson(seal.dataset.modeUrl, { mode, regenerate }));
-    sealMsg.textContent = regenerate ? 'New certificate created' : 'Saved';
+    sealMsg.textContent = regenerate ? t('signme', 'New certificate created') : t('signme', 'Saved');
   } catch (err) {
     sealMsg.textContent = err.message;
   }
@@ -50,11 +50,11 @@ seal.addEventListener('change', (e) => {
   if (e.target.name === 'seal-mode') setMode(e.target.value);
 });
 document.getElementById('signme-seal-regen').addEventListener('click', () => {
-  if (confirm('Create a new self-signed certificate? New documents will be sealed with it.')) setMode('self', true);
+  if (confirm(t('signme', 'Create a new self-signed certificate? New documents will be sealed with it.'))) setMode('self', true);
 });
 document.getElementById('signme-seal-upload').addEventListener('submit', async (e) => {
   e.preventDefault();
-  sealMsg.textContent = 'Uploading…';
+  sealMsg.textContent = t('signme', 'Uploading…');
   try {
     const res = await fetch(seal.dataset.uploadUrl, {
       method: 'POST',
@@ -63,10 +63,10 @@ document.getElementById('signme-seal-upload').addEventListener('submit', async (
       credentials: 'same-origin',
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    if (!res.ok || !data.ok) throw new Error(data.error || t('signme', 'Upload failed ({status})', { status: res.status }, undefined, { escape: false }));
     showInfo(data);
     e.target.reset();
-    sealMsg.textContent = 'Certificate uploaded and in use';
+    sealMsg.textContent = t('signme', 'Certificate uploaded and in use');
   } catch (err) {
     sealMsg.textContent = err.message;
   }
@@ -77,12 +77,12 @@ const tsa = document.getElementById('signme-tsa');
 tsa.addEventListener('submit', async (e) => {
   e.preventDefault();
   const on = document.getElementById('signme-tsa-on').checked;
-  sealMsg.textContent = on ? 'Testing the timestamp service…' : 'Saving…';
+  sealMsg.textContent = on ? t('signme', 'Testing the timestamp service…') : t('signme', 'Saving…');
   try {
     const data = await postJson(tsa.dataset.url, { enabled: on, url: document.getElementById('signme-tsa-url').value });
     sealMsg.textContent = data.test
-      ? `Timestamps on. Test timestamp from ${data.test.authority || 'the service'} at ${data.test.time.replace('T', ' ').replace('Z', ' UTC')}`
-      : 'Timestamps off';
+      ? t('signme', 'Timestamps on. Test timestamp from {authority} at {time}', { authority: data.test.authority || t('signme', 'the service'), time: data.test.time.replace('T', ' ').replace('Z', ' UTC') }, undefined, { escape: false })
+      : t('signme', 'Timestamps off');
   } catch (err) {
     sealMsg.textContent = err.message;
   }

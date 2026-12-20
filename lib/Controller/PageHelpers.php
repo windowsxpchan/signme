@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Controller;
 
+use OCA\SignMe\Service\L;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\DataDisplayResponse;
@@ -60,7 +61,7 @@ trait PageHelpers
 
     protected function notFound(): TemplateResponse
     {
-        return $this->page('message', ['title' => 'Not found', 'text' => 'This envelope does not exist, or you do not have access to it.'], Http::STATUS_NOT_FOUND);
+        return $this->page('message', ['title' => L::t('Not found'), 'text' => L::t('This envelope does not exist, or you do not have access to it.')], Http::STATUS_NOT_FOUND);
     }
 
     protected function redirect(string $route, array $params = []): RedirectResponse

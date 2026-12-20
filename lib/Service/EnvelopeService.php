@@ -69,10 +69,10 @@ class EnvelopeService
     public function create(IUser $owner, string $bytes, string $fileName, ?int $sourceFileId, ?string $password = null): array
     {
         if ($bytes === '' || strlen($bytes) > FileService::MAX_BYTES) {
-            throw new \DomainException('Choose a PDF up to 25 MB.');
+            throw new \DomainException(L::t('Choose a PDF up to 25 MB.'));
         }
         if (!str_starts_with(ltrim(substr($bytes, 0, 1024)), '%PDF-') && !str_contains(substr($bytes, 0, 1024), '%PDF-')) {
-            throw new \DomainException('That file is not a PDF.');
+            throw new \DomainException(L::t('That file is not a PDF.'));
         }
         $upload = $bytes;
         $unlocked = null;
@@ -88,10 +88,10 @@ class EnvelopeService
         } catch (PdfPasswordException $e) {
             throw new PasswordRequiredException($e->passwordGiven);
         } catch (PdfException $e) {
-            throw new \DomainException('This PDF could not be processed: ' . $e->getMessage());
+            throw new \DomainException(L::t('This PDF could not be processed: %s', [$e->getMessage()]));
         }
         if ($pages < 1 || $pages > self::MAX_PAGES) {
-            throw new \DomainException('That PDF has too many pages.');
+            throw new \DomainException(L::t('That PDF has too many pages.'));
         }
         $title = trim(preg_replace('/\.pdf$/i', '', $fileName) ?? '') ?: 'Document';
         $uid = Util::randomId(10);
@@ -149,7 +149,7 @@ class EnvelopeService
     public function savePrepare(array $env, array $in, bool $allowExternal): void
     {
         if ($env['status'] !== 'draft') {
-            throw new \DomainException('This envelope was already sent.');
+            throw new \DomainException(L::t('This envelope was already sent.'));
         }
         $title = trim((string) ($in['title'] ?? $env['title']));
         $message = trim((string) ($in['message'] ?? ''));
@@ -157,10 +157,10 @@ class EnvelopeService
         $fields = is_array($in['fields'] ?? null) ? $in['fields'] : [];
 
         if ($title === '' || mb_strlen($title) > 200) {
-            throw new \DomainException('Enter a document title (up to 200 characters).');
+            throw new \DomainException(L::t('Enter a document title (up to 200 characters).'));
         }
         if (mb_strlen($message) > 2000) {
-            throw new \DomainException('The message is too long.');
+            throw new \DomainException(L::t('The message is too long.'));
         }
         // Password protection of the signed PDF: keep the stored password when none is retyped.
         $protect = !empty($in['protect']);
@@ -170,22 +170,22 @@ class EnvelopeService
             $outputPassword = null;
         } elseif ($newPassword !== '') {
             if (strlen($newPassword) < 6 || strlen($newPassword) > 127) {
-                throw new \DomainException('Choose a password for the signed PDF of 6 to 127 characters.');
+                throw new \DomainException(L::t('Choose a password for the signed PDF of 6 to 127 characters.'));
             }
             $outputPassword = $this->crypto->encrypt($newPassword);
         } elseif (empty($outputPassword)) {
-            throw new \DomainException('Enter a password for the signed PDF, or turn off password protection.');
+            throw new \DomainException(L::t('Enter a password for the signed PDF, or turn off password protection.'));
         }
         $remindDays = (int) ($in['remindDays'] ?? $env['remind_days'] ?? 0);
         $expireDays = (int) ($in['expireDays'] ?? $env['expire_days'] ?? 0);
         if (!in_array($remindDays, ReminderService::REMIND_CHOICES, true) || !in_array($expireDays, ReminderService::EXPIRE_CHOICES, true)) {
-            throw new \DomainException('Choose a reminder schedule and expiry from the lists.');
+            throw new \DomainException(L::t('Choose a reminder schedule and expiry from the lists.'));
         }
         if (count($recipients) > 50) {
-            throw new \DomainException('Up to 50 recipients are supported.');
+            throw new \DomainException(L::t('Up to 50 recipients are supported.'));
         }
         if (count($fields) > 2000) {
-            throw new \DomainException('Too many fields.');
+            throw new \DomainException(L::t('Too many fields.'));
         }
 
         $rows = [];
@@ -195,7 +195,7 @@ class EnvelopeService
             $userId = trim((string) ($r['userId'] ?? ''));
             $role = trim((string) ($r['role'] ?? ''));
             if (mb_strlen($role) > 120) {
-                throw new \DomainException('Role names can be up to 120 characters.');
+                throw new \DomainException(L::t('Role names can be up to 120 characters.'));
             }
             if ($userId === '' && $role !== '' && trim((string) ($r['name'] ?? '')) === '' && trim((string) ($r['email'] ?? '')) === '') {
                 // A role nobody has been chosen for yet (e.g. from a template): fine in a draft, not when sending.
@@ -206,7 +206,7 @@ class EnvelopeService
             if ($userId !== '') {
                 $u = $this->users->get($userId);
                 if (!$u || !$u->isEnabled()) {
-                    throw new \DomainException('Recipient ' . ($i + 1) . ' is not an active Nextcloud user.');
+                    throw new \DomainException(L::t('Recipient %s is not an active Nextcloud user.', [$i + 1]));
                 }
                 $name = $u->getDisplayName();
                 $email = (string) ($u->getEMailAddress() ?? '');
@@ -214,21 +214,21 @@ class EnvelopeService
                 $userId = $u->getUID();
             } else {
                 if (!$allowExternal) {
-                    throw new \DomainException('Your administrator only allows Nextcloud users as recipients.');
+                    throw new \DomainException(L::t('Your administrator only allows Nextcloud users as recipients.'));
                 }
                 $name = trim((string) ($r['name'] ?? ''));
                 $email = trim((string) ($r['email'] ?? ''));
                 if ($name === '' || mb_strlen($name) > 120) {
-                    throw new \DomainException('Recipient ' . ($i + 1) . ' needs a name.');
+                    throw new \DomainException(L::t('Recipient %s needs a name.', [$i + 1]));
                 }
                 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    throw new \DomainException("Enter a valid email for $name.");
+                    throw new \DomainException(L::t('Enter a valid email for %s.', [$name]));
                 }
                 $dedupe = 'e:' . strtolower($email);
                 $userId = null;
             }
             if (isset($seen[$dedupe])) {
-                throw new \DomainException("$name is listed twice.");
+                throw new \DomainException(L::t('%s is listed twice.', [$name]));
             }
             $seen[$dedupe] = true;
             $rows[$key] = [
@@ -246,7 +246,7 @@ class EnvelopeService
             $page = (int) ($f['page'] ?? -1);
             $rk = (string) ($f['recipientKey'] ?? '');
             if (!in_array($type, self::FIELD_TYPES, true) || $page < 0 || $page >= (int) $env['page_count'] || !isset($rows[$rk])) {
-                throw new \DomainException('A field is invalid. Reload the page and try again.');
+                throw new \DomainException(L::t('A field is invalid. Reload the page and try again.'));
             }
             $w = max(0.005, min(1.0, (float) ($f['w'] ?? 0)));
             $h = max(0.005, min(1.0, (float) ($f['h'] ?? 0)));
@@ -292,23 +292,23 @@ class EnvelopeService
     {
         $recips = $this->recipients((int) $env['id']);
         if (!$recips) {
-            throw new \DomainException('Add at least one recipient before sending.');
+            throw new \DomainException(L::t('Add at least one recipient before sending.'));
         }
         foreach ($recips as $r) {
             if (empty($r['user_id']) && ($r['name'] === '' || $r['email'] === '')) {
-                throw new \DomainException('Choose who signs as ' . ($r['role'] ?: 'each recipient') . '.');
+                throw new \DomainException($r['role'] ? L::t('Choose who signs as %s.', [$r['role']]) : L::t('Choose who signs for each recipient.'));
             }
         }
         $fields = $this->store->fields((int) $env['id']);
         foreach ($recips as $r) {
             $has = array_filter($fields, fn($f) => (int) $f['recipient_id'] === (int) $r['id'] && $f['type'] === 'signature');
             if (!$has) {
-                throw new \DomainException("Place at least one signature field for {$r['name']}.");
+                throw new \DomainException(L::t('Place at least one signature field for %s.', [$r['name']]));
             }
         }
         $expiresAt = (int) $env['expire_days'] > 0 ? gmdate('Y-m-d\TH:i:s\Z', time() + (int) $env['expire_days'] * 86400) : null;
         if ($this->store->update(Store::E, (int) $env['id'], ['status' => 'sent', 'sent_at' => Util::now(), 'expires_at' => $expiresAt], ['draft']) !== 1) {
-            throw new \DomainException('This envelope has already been sent.');
+            throw new \DomainException(L::t('This envelope has already been sent.'));
         }
         $names = implode(', ', array_map([self::class, 'who'], $recips));
         $this->audit->log((int) $env['id'], null, 'sent', 'Sent for signature to ' . $names . ($env['sequential'] ? ' (in signing order)' : '')
@@ -367,12 +367,18 @@ class EnvelopeService
         $link = $token !== null
             ? $this->notify->url('sign.publicPage', ['token' => $token])
             : $this->notify->url('sign.userPage', ['rid' => (int) $r['id']]);
-        $subject = ($reminder ? 'Reminder: ' : '') . "Please sign: {$env['title']}";
-        $text = ($reminder ? 'Reminder: ' : '') . "{$owner['name']}" . ($owner['email'] ? " ({$owner['email']})" : '')
-            . " sent you a document to review and sign: \"{$env['title']}\"."
-            . ($env['message'] !== '' && $env['message'] !== null ? "\n\nMessage from {$owner['name']}:\n{$env['message']}" : '')
-            . (!empty($env['expires_at']) ? "\n\nThis request expires on " . Util::fmtTime($env['expires_at']) . '.' : '')
-            . ($token !== null ? "\n\nThis link is personal to you. Do not forward it." : "\n\nYou will be asked to sign in to Nextcloud.");
+        // Nextcloud users get their own language; outside signers get the sender's.
+        $compose = fn() => [
+            $reminder ? L::t('Reminder: please sign "%s"', [$env['title']]) : L::t('Please sign "%s"', [$env['title']]),
+            ($reminder ? L::t('Reminder:') . ' ' : '')
+            . L::t('%1$s sent you a document to review and sign: "%2$s".', [$owner['name'] . ($owner['email'] ? " ({$owner['email']})" : ''), $env['title']])
+            . ($env['message'] !== '' && $env['message'] !== null ? "\n\n" . L::t('Message from %s:', [$owner['name']]) . "\n{$env['message']}" : '')
+            . (!empty($env['expires_at']) ? "\n\n" . L::t('This request expires on %s.', [L::time($env['expires_at'])]) : '')
+            . "\n\n" . ($token !== null ? L::t('This link is personal to you. Do not forward it.') : L::t('You will be asked to sign in to Nextcloud.')),
+            L::t('Review and sign'),
+        ];
+        $lang = L::langOf(!empty($r['user_id']) ? $r['user_id'] : $owner['uid']);
+        [$subject, $text, $button] = L::in($lang, $compose);
         $remindWhat = $auto ? 'Automatic reminder sent to ' : 'Reminder sent to ';
 
         if (!empty($r['user_id'])) {
@@ -385,13 +391,13 @@ class EnvelopeService
             $this->audit->log((int) $env['id'], (int) $r['id'], $reminder ? 'reminder_sent' : 'notified',
                 ($reminder ? $remindWhat : 'Signing request sent in Nextcloud to ') . self::who($r));
             if ($r['email'] !== '') {
-                $this->notify->tryMail($r['email'], $r['name'], $subject, $text, $link, 'Review and sign');
+                $this->notify->tryMail($r['email'], $r['name'], $subject, $text, $link, $button);
             }
             return;
         }
 
         try {
-            $this->notify->mail($r['email'], $r['name'], $subject, $text, $link, 'Review and sign');
+            $this->notify->mail($r['email'], $r['name'], $subject, $text, $link, $button);
             $this->audit->log((int) $env['id'], (int) $r['id'], $reminder ? 'reminder_sent' : 'email_sent', ($reminder ? ($auto ? 'Automatic reminder with a new signing link emailed to ' : 'Reminder with a new signing link emailed to ') : 'Signing link emailed to ') . self::who($r));
         } catch (\Throwable $e) {
             $this->audit->log((int) $env['id'], (int) $r['id'], 'email_failed', "Could not email {$r['email']}: " . $e->getMessage());
@@ -437,10 +443,10 @@ class EnvelopeService
     public function submit(array $env, array $r, array $values): void
     {
         if (!$this->isActive($env, $r)) {
-            throw new \DomainException('This document can no longer be signed.');
+            throw new \DomainException(L::t('This document can no longer be signed.'));
         }
         if (!$r['consent_at']) {
-            throw new \DomainException('Please accept the electronic signature disclosure first.');
+            throw new \DomainException(L::t('Please accept the electronic signature disclosure first.'));
         }
         $fields = $this->store->fieldsFor((int) $r['id']);
         $date = gmdate('M j, Y');
@@ -476,12 +482,12 @@ class EnvelopeService
                     }
             }
             if ($val === null && $f['required']) {
-                throw new \DomainException('Please complete all required fields.');
+                throw new \DomainException(L::t('Please complete all required fields.'));
             }
             $updates[(int) $f['id']] = $val;
         }
         if (!$adopted) {
-            throw new \DomainException('Please add your signature.');
+            throw new \DomainException(L::t('Please add your signature.'));
         }
 
         $db = $this->store->db();
@@ -494,7 +500,7 @@ class EnvelopeService
                 'status' => 'signed', 'signed_at' => Util::now(), 'ip' => Util::clientIp(), 'user_agent' => Util::userAgent(),
             ], ['sent', 'viewed']);
             if ($n !== 1) {
-                throw new \DomainException('This document was already signed.');
+                throw new \DomainException(L::t('This document was already signed.'));
             }
             $how = $adopted['kind'] === 'draw' ? 'a drawn signature' : 'a typed signature ("' . $adopted['text'] . '")';
             $this->audit->log((int) $env['id'], (int) $r['id'], 'signed', self::who($r) . " signed using $how, completing " . count($fields) . ' field(s).');
@@ -565,9 +571,10 @@ class EnvelopeService
         $owner = $this->owner($env);
         $name = FileService::signedName((string) $env['title']);
         $recips = $this->recipients($envId);
-        $pw = !empty($env['output_password']) ? ' The PDF is password-protected: ' : '';
-        $pwOwner = $pw !== '' ? $pw . 'open it with the password you chose when you sent it.' : '';
-        $pwOthers = $pw !== '' ? $pw . "ask {$owner['name']} for the password." : '';
+        $pw = !empty($env['output_password']);
+        $pwOwner = fn() => $pw ? ' ' . L::t('The PDF is password-protected: open it with the password you chose when you sent it.') : '';
+        $pwOthers = fn() => $pw ? ' ' . L::t('The PDF is password-protected: ask %s for the password.', [$owner['name']]) : '';
+        $ownerLang = L::langOf($owner['uid']);
 
         // Copies in Files: next to the original for the sender, "Signed documents" for signers.
         if (!$env['signed_file_id']) {
@@ -588,8 +595,8 @@ class EnvelopeService
         $view = $this->notify->url('page.show', ['uid' => $env['uid']]);
         $this->notify->notify($owner['uid'], 'completed', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
         $this->notify->activity($owner['uid'], null, 'envelope_completed', ['title' => $env['title']], $env);
-        $this->notify->tryMail($owner['email'], $owner['name'], "Completed: {$env['title']}",
-            "All recipients have signed \"{$env['title']}\". The signed document and its certificate of completion are saved in your Files." . $pwOwner, $view, 'View envelope');
+        L::in($ownerLang, fn() => $this->notify->tryMail($owner['email'], $owner['name'], L::t('Completed: %s', [$env['title']]),
+            L::t('All recipients have signed "%s". The signed document and its certificate of completion are saved in your Files.', [$env['title']]) . $pwOwner(), $view, L::t('View envelope')));
 
         foreach ($recips as $r) {
             if (!empty($r['user_id'])) {
@@ -598,16 +605,16 @@ class EnvelopeService
                 }
                 $this->notify->notify($r['user_id'], 'completed', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
                 $this->notify->activity($r['user_id'], null, 'envelope_completed', ['title' => $env['title']], $env);
-                $this->notify->tryMail($r['email'], $r['name'], "Completed: {$env['title']}",
-                    "Everyone has signed \"{$env['title']}\". A copy is in your Files, in \"" . FileService::SIGNED_FOLDER . '".' . $pwOthers, $view, 'View envelope');
+                L::in(L::langOf($r['user_id']), fn() => $this->notify->tryMail($r['email'], $r['name'], L::t('Completed: %s', [$env['title']]),
+                    L::t('Everyone has signed "%1$s". A copy is in your Files, in "%2$s".', [$env['title'], FileService::SIGNED_FOLDER]) . $pwOthers(), $view, L::t('View envelope')));
                 continue;
             }
             $dl = Util::randomId(24);
             $this->store->update(Store::R, (int) $r['id'], ['download_token_hash' => hash('sha256', $dl)]);
             try {
-                $this->notify->mail($r['email'], $r['name'], "Completed: {$env['title']}",
-                    "Everyone has signed \"{$env['title']}\". You can download the completed document, including its certificate of completion, below." . $pwOthers,
-                    $this->notify->url('sign.download', ['token' => $dl]), 'Download signed PDF');
+                L::in($ownerLang, fn() => $this->notify->mail($r['email'], $r['name'], L::t('Completed: %s', [$env['title']]),
+                    L::t('Everyone has signed "%s". You can download the completed document, including its certificate of completion, below.', [$env['title']]) . $pwOthers(),
+                    $this->notify->url('sign.download', ['token' => $dl]), L::t('Download signed PDF')));
             } catch (\Throwable $e) {
                 $this->audit->log($envId, (int) $r['id'], 'email_failed', "Could not email {$r['email']}: " . $e->getMessage());
             }
@@ -626,7 +633,7 @@ class EnvelopeService
             if ($this->store->update(Store::R, (int) $r['id'], [
                 'status' => 'declined', 'decline_reason' => $reason, 'ip' => Util::clientIp(), 'user_agent' => Util::userAgent(),
             ], ['sent', 'viewed']) !== 1) {
-                throw new \DomainException('This document can no longer be declined.');
+                throw new \DomainException(L::t('This document can no longer be declined.'));
             }
             $this->store->update(Store::E, (int) $env['id'], ['status' => 'declined'], ['sent']);
             $this->audit->log((int) $env['id'], (int) $r['id'], 'declined', self::who($r) . ' declined to sign. Reason: ' . ($reason !== '' ? $reason : '(none given)'));
@@ -639,16 +646,16 @@ class EnvelopeService
         $owner = $this->owner($env);
         $this->notify->notify($owner['uid'], 'declined', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid'], 'name' => $r['name']]);
         $this->notify->activity($owner['uid'], $r['user_id'] ?: null, 'recipient_declined', ['title' => $env['title'], 'name' => $r['name']], $env);
-        $this->notify->tryMail($owner['email'], $owner['name'], "Declined: {$env['title']}",
-            "{$r['name']} declined to sign \"{$env['title']}\".\n\nReason: " . ($reason !== '' ? $reason : '(none given)'),
-            $this->notify->url('page.show', ['uid' => $env['uid']]), 'View envelope');
+        L::in(L::langOf($owner['uid']), fn() => $this->notify->tryMail($owner['email'], $owner['name'], L::t('Declined: %s', [$env['title']]),
+            L::t('%1$s declined to sign "%2$s".', [$r['name'], $env['title']]) . "\n\n" . L::t('Reason: %s', [$reason !== '' ? $reason : L::t('(none given)')]),
+            $this->notify->url('page.show', ['uid' => $env['uid']]), L::t('View envelope')));
     }
 
     public function void(array $env, string $reason, string $by): void
     {
         $reason = mb_substr(trim($reason), 0, 1000);
         if ($this->store->update(Store::E, (int) $env['id'], ['status' => 'voided'], ['sent']) !== 1) {
-            throw new \DomainException('Only envelopes waiting for signatures can be voided.');
+            throw new \DomainException(L::t('Only envelopes waiting for signatures can be voided.'));
         }
         $this->audit->log((int) $env['id'], null, 'voided', "Voided by $by. Reason: " . ($reason !== '' ? $reason : '(none given)'));
         $this->dismissOpenRequests((int) $env['id']);
@@ -659,8 +666,8 @@ class EnvelopeService
             if (!empty($r['user_id'])) {
                 $this->notify->notify($r['user_id'], 'voided', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
             }
-            $this->notify->tryMail((string) $r['email'], $r['name'], "Voided: {$env['title']}",
-                "The sender has voided \"{$env['title']}\". No further action is needed." . ($reason !== '' ? "\n\nReason: $reason" : ''));
+            L::in(L::langOf($r['user_id'] ?: $env['owner_uid']), fn() => $this->notify->tryMail((string) $r['email'], $r['name'], L::t('Voided: %s', [$env['title']]),
+                L::t('The sender has voided "%s". No further action is needed.', [$env['title']]) . ($reason !== '' ? "\n\n" . L::t('Reason: %s', [$reason]) : '')));
         }
     }
 
@@ -678,9 +685,9 @@ class EnvelopeService
         $owner = $this->owner($env);
         $this->notify->notify($owner['uid'], 'expired', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
         $this->notify->activity($owner['uid'], null, 'envelope_expired', ['title' => $env['title']], $env);
-        $this->notify->tryMail($owner['email'], $owner['name'], "Expired: {$env['title']}",
-            "\"{$env['title']}\" expired before everyone had signed.\n\nNot signed: " . implode(', ', $missing) . "\n\nTo try again, send the document in a new envelope.",
-            $this->notify->url('page.show', ['uid' => $env['uid']]), 'View envelope');
+        L::in(L::langOf($owner['uid']), fn() => $this->notify->tryMail($owner['email'], $owner['name'], L::t('Expired: %s', [$env['title']]),
+            L::t('"%s" expired before everyone had signed.', [$env['title']]) . "\n\n" . L::t('Not signed: %s', [implode(', ', $missing)]) . "\n\n" . L::t('To try again, send the document in a new envelope.'),
+            $this->notify->url('page.show', ['uid' => $env['uid']]), L::t('View envelope')));
         foreach ($recips as $r) {
             if (!in_array($r['status'], ['sent', 'viewed', 'signed'], true)) {
                 continue;
@@ -688,8 +695,8 @@ class EnvelopeService
             if (!empty($r['user_id'])) {
                 $this->notify->notify($r['user_id'], 'expired', 'signme_envelope', $env['uid'], ['title' => $env['title'], 'uid' => $env['uid']]);
             }
-            $this->notify->tryMail((string) $r['email'], $r['name'], "Expired: {$env['title']}",
-                "The signing request for \"{$env['title']}\" from {$owner['name']} has expired. No further action is needed.");
+            L::in(L::langOf($r['user_id'] ?: $owner['uid']), fn() => $this->notify->tryMail((string) $r['email'], $r['name'], L::t('Expired: %s', [$env['title']]),
+                L::t('The signing request for "%1$s" from %2$s has expired. No further action is needed.', [$env['title'], $owner['name']])));
         }
         return true;
     }
@@ -706,7 +713,7 @@ class EnvelopeService
     public function deleteDraft(array $env): void
     {
         if ($env['status'] !== 'draft') {
-            throw new \DomainException('Only drafts can be deleted.');
+            throw new \DomainException(L::t('Only drafts can be deleted.'));
         }
         $this->files->delete($env['uid']);
         $this->store->deleteEnvelope((int) $env['id']);

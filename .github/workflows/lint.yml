@@ -29,3 +29,5 @@ jobs:
         run: php tests/crypt_test.php
       - name: Trusted timestamp tests
         run: php tests/timestamp_test.php
+      - name: Translation checks
+        run: php tests/l10n.php --check

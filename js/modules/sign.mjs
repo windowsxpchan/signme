@@ -49,7 +49,7 @@ function isDone(f) {
 function updateProgress() {
   const req = cfg.fields.filter((f) => f.required);
   const done = req.filter(isDone).length;
-  $('#progress-text').textContent = req.length ? `${done} of ${req.length} required fields` : 'No required fields';
+  $('#progress-text').textContent = req.length ? n('signme', '{done} of %n required field', '{done} of %n required fields', req.length, { done }, { escape: false }) : t('signme', 'No required fields');
   $('#progress-bar').style.width = (req.length ? (100 * done) / req.length : 100) + '%';
   $('#finish-btn').disabled = done < req.length;
   for (const f of cfg.fields) widgets[f.id]?.classList.toggle('done', isDone(f));
@@ -65,7 +65,7 @@ function buildWidget(f, p) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sign-btn';
-    btn.innerHTML = `<span>${f.type === 'signature' ? '✍ Sign' : 'Initial'}</span>`;
+    btn.innerHTML = `<span>${f.type === 'signature' ? '✍ ' + t('signme', 'Sign') : t('signme', 'Initial')}</span>`;
     btn.addEventListener('click', () => {
       if (values[f.id]) return openAdopt(f.type, f); // change it
       if (adopted[f.type]) apply(f, adopted[f.type]);
@@ -75,7 +75,7 @@ function buildWidget(f, p) {
   } else if (f.type === 'date') {
     el.textContent = today;
     el.style.fontSize = fontPx + 'px';
-    el.title = 'Filled in automatically with the signing date';
+    el.title = t('signme', 'Filled in automatically with the signing date');
   } else if (f.type === 'checkbox') {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
@@ -84,7 +84,7 @@ function buildWidget(f, p) {
   } else {
     const input = document.createElement('input');
     input.maxLength = 500;
-    input.placeholder = f.type === 'name' ? 'Full name' : (f.required ? 'Required' : 'Optional');
+    input.placeholder = f.type === 'name' ? t('signme', 'Full name') : (f.required ? t('signme', 'Required') : t('signme', 'Optional'));
     input.style.fontSize = fontPx + 'px';
     if (f.type === 'name') { input.value = cfg.name; values[f.id] = cfg.name; }
     input.addEventListener('input', () => { values[f.id] = input.value; updateProgress(); });
@@ -99,7 +99,7 @@ function apply(f, sig) {
   const btn = widgets[f.id].querySelector('.sign-btn');
   btn.innerHTML = '';
   btn.append(sigPreview(sig));
-  btn.title = 'Click to change';
+  btn.title = t('signme', 'Click to change');
   updateProgress();
 }
 
@@ -166,8 +166,10 @@ $('#typed-input').addEventListener('input', () => ($('#typed-preview').textConte
 
 function openAdopt(kind, field) {
   adoptFor = { kind, field };
-  $('#adopt-title').textContent = kind === 'signature' ? 'Adopt your signature' : 'Adopt your initials';
-  $('#adopt-kind-note').textContent = kind === 'initials' ? ' (initials)' : '';
+  $('#adopt-title').textContent = kind === 'signature' ? t('signme', 'Adopt your signature') : t('signme', 'Adopt your initials');
+  $('#adopt-agree').textContent = kind === 'signature'
+    ? t('signme', 'By selecting "Adopt and sign", I agree that this mark is my electronic signature.')
+    : t('signme', 'By selecting "Adopt and sign", I agree that this mark is my electronic initials.');
   const prev = adopted[kind];
   strokes = prev && prev.kind === 'draw' ? prev.strokes.map((s) => s.map((p) => [...p])) : [];
   $('#typed-input').value = prev && prev.kind === 'type' ? prev.text : (kind === 'signature' ? cfg.name : initialsOf(cfg.name));
@@ -180,11 +182,11 @@ $('#adopt-cancel').addEventListener('click', () => ($('#adopt-modal').hidden = t
 $('#adopt-ok').addEventListener('click', () => {
   let sig;
   if (mode === 'draw') {
-    if (strokes.reduce((n, s) => n + s.length, 0) < 4) return alert('Please draw your ' + adoptFor.kind + ' first.');
+    if (strokes.reduce((n, s) => n + s.length, 0) < 4) return alert(adoptFor.kind === 'initials' ? t('signme', 'Please draw your initials first.') : t('signme', 'Please draw your signature first.'));
     sig = { kind: 'draw', strokes: strokes.map((s) => s.map((p) => [...p])) };
   } else {
     const text = $('#typed-input').value.trim();
-    if (!text) return alert('Please type your ' + adoptFor.kind + '.');
+    if (!text) return alert(adoptFor.kind === 'initials' ? t('signme', 'Please type your initials.') : t('signme', 'Please type your name.'));
     sig = { kind: 'type', text };
   }
   adopted[adoptFor.kind] = sig;
@@ -236,14 +238,14 @@ $('#finish-btn').addEventListener('click', async () => {
   for (const f of cfg.fields) fields[f.id] = f.type === 'date' ? true : (values[f.id] ?? null);
   const btn = $('#finish-btn');
   btn.disabled = true;
-  btn.textContent = 'Finishing…';
+  btn.textContent = t('signme', 'Finishing…');
   try {
     const r = await postJson(cfg.submitUrl, { fields });
     location.href = r.redirect;
   } catch (err) {
     alert(err.message);
     btn.disabled = false;
-    btn.textContent = 'Finish';
+    btn.textContent = t('signme', 'Finish');
   }
 });
 

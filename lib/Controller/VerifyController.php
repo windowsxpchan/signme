@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Controller;
 
+use OCA\SignMe\Service\L;
 use OCA\SignMe\Service\FileService;
 use OCA\SignMe\Service\VerifyService;
 use OCP\AppFramework\Controller;
@@ -37,7 +38,7 @@ class VerifyController extends Controller
         $params += ['result' => null, 'postUrl' => $this->urls->linkToRoute('signme.verify.upload')];
         return $this->session->isLoggedIn()
             ? $this->page('verify', $params, $status)
-            : $this->publicTemplate('verify', $params, 'Verify a signed document', $status);
+            : $this->publicTemplate('verify', $params, L::t('Verify a signed document'), $status);
     }
 
     #[PublicPage]
@@ -71,10 +72,10 @@ class VerifyController extends Controller
         $user = $this->session->getUser();
         $file = $user ? $this->files->userPdf($user->getUID(), $fileId) : null;
         if (!$file) {
-            return $this->fail('That PDF could not be found in your Files.', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('That PDF could not be found in your Files.'), Http::STATUS_NOT_FOUND);
         }
         if ($file->getSize() > FileService::MAX_BYTES * 2) {
-            return $this->fail('That file is too large to check.');
+            return $this->fail(L::t('That file is too large to check.'));
         }
         $summary = $this->verify->summary($this->verify->check($file->getContent()));
         if (isset($summary['envelopeId'])) {

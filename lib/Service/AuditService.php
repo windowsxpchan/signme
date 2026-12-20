@@ -87,4 +87,33 @@ class AuditService
     {
         return self::LABELS[$event] ?? $event;
     }
+    /** The event name in the reader's language, for pages (records keep the English label). */
+    public static function labelL(string $event): string
+    {
+        return match ($event) {
+            'created' => L::t('Envelope created'),
+            'sent' => L::t('Envelope sent'),
+            'email_sent' => L::t('Signing request emailed'),
+            'notified' => L::t('Signing request sent in Nextcloud'),
+            'email_failed' => L::t('Email delivery failed'),
+            'reminder_sent' => L::t('Reminder sent'),
+            'viewed' => L::t('Document viewed'),
+            'consent' => L::t('Consented to electronic signing'),
+            'signed' => L::t('Document signed'),
+            'declined' => L::t('Signing declined'),
+            'voided' => L::t('Envelope voided'),
+            'completed' => L::t('Envelope completed'),
+            'sealed' => L::t('Signed PDF generated'),
+            'seal_failed' => L::t('Signed PDF generation failed'),
+            'digitally_sealed' => L::t('PDF digitally sealed'),
+            'unlocked' => L::t('PDF unlocked'),
+            'expired' => L::t('Envelope expired'),
+            'timestamped' => L::t('Trusted timestamp added'),
+            'timestamp_failed' => L::t('Trusted timestamp failed'),
+            'digital_seal_failed' => L::t('Digital seal not applied'),
+            'saved_to_files' => L::t('Signed PDF saved to Files'),
+            'transferred' => L::t('Envelope reassigned'),
+            default => $event,
+        };
+    }
 }

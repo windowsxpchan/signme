@@ -72,4 +72,19 @@ class ReminderService
     {
         return $days === 0 ? 'Never' : "$days days after sending";
     }
+    /** Translated labels for pages. */
+    public static function remindLabelL(int $days): string
+    {
+        return match ($days) {
+            0 => L::t('Off'),
+            1 => L::t('Every day'),
+            7 => L::t('Every week'),
+            default => L::n('Every %n day', 'Every %n days', $days),
+        };
+    }
+
+    public static function expireLabelL(int $days): string
+    {
+        return $days === 0 ? L::t('Never') : L::n('%n day after sending', '%n days after sending', $days);
+    }
 }

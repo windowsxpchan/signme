@@ -16,7 +16,6 @@ use OCP\Search\SearchResultEntry;
 /** Finds envelopes by title in the unified search. */
 class EnvelopeSearch implements IProvider
 {
-    private const STATUS = ['draft' => 'Draft', 'sent' => 'Waiting for signatures', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided', 'expired' => 'Expired'];
 
     public function __construct(private IL10N $l, private IURLGenerator $urls, private Store $store, private AccessService $access)
     {
@@ -55,7 +54,7 @@ class EnvelopeSearch implements IProvider
         $entries = [];
         foreach (array_slice(array_values($found), 0, $query->getLimit()) as $e) {
             $route = $e['status'] === 'draft' ? 'signme.page.prepare' : 'signme.page.show';
-            $entries[] = new SearchResultEntry('', (string) $e['title'], $this->l->t(self::STATUS[$e['status']] ?? $e['status']),
+            $entries[] = new SearchResultEntry('', (string) $e['title'], \OCA\SignMe\Service\View::envStatus((string) $e['status']),
                 $this->urls->linkToRouteAbsolute($route, ['uid' => $e['uid']]), $icon);
         }
         return SearchResult::complete($this->getName(), $entries);

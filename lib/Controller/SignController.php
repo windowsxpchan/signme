@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Controller;
 
+use OCA\SignMe\Service\L;
 use OCA\SignMe\Db\Store;
 use OCA\SignMe\Service\EnvelopeService;
 use OCA\SignMe\Service\FileService;
@@ -129,7 +130,7 @@ class SignController extends Controller
     private function doSubmit(?array $pair, bool $public, string $key): JSONResponse
     {
         if (!$pair) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         [$env, $r] = $pair;
         $values = $this->request->getParam('fields');
@@ -144,11 +145,11 @@ class SignController extends Controller
     private function doConsent(?array $pair): JSONResponse
     {
         if (!$pair) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         [$env, $r] = $pair;
         if (!$this->envelopes->isActive($env, $r)) {
-            return $this->fail('This document can no longer be signed.', Http::STATUS_CONFLICT);
+            return $this->fail(L::t('This document can no longer be signed.'), Http::STATUS_CONFLICT);
         }
         $this->envelopes->consent($env, $r);
         return new JSONResponse(['ok' => true]);
@@ -157,11 +158,11 @@ class SignController extends Controller
     private function doDecline(?array $pair, bool $public, string $key): JSONResponse
     {
         if (!$pair) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         [$env, $r] = $pair;
         if (!$this->envelopes->isActive($env, $r)) {
-            return $this->fail('This document can no longer be declined.', Http::STATUS_CONFLICT);
+            return $this->fail(L::t('This document can no longer be declined.'), Http::STATUS_CONFLICT);
         }
         try {
             $this->envelopes->decline($env, $r, (string) $this->request->getParam('reason', ''));
@@ -173,7 +174,7 @@ class SignController extends Controller
 
     private function gone(bool $public): Response
     {
-        $params = ['title' => 'Link not valid', 'text' => 'This signing link is invalid or has been replaced by a newer one. Use the most recent email you received, or ask the sender to resend it.'];
+        $params = ['title' => L::t('Link not valid'), 'text' => L::t('This signing link is invalid or has been replaced by a newer one. Use the most recent email you received, or ask the sender to resend it.')];
         $r = $public ? $this->publicTemplate('message', $params, 'SignMe', Http::STATUS_NOT_FOUND) : $this->notFound();
         if ($public) {
             $r->throttle(['action' => 'signme_token']);

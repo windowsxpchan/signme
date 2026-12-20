@@ -32,19 +32,19 @@ class VerifyService
         if (!$sigs) return null;
         $s = PdfSignatures::covering($sigs) ?? end($sigs);
         $ours = $s['fingerprint'] !== null && in_array($s['fingerprint'], $this->seal->knownFingerprints(), true);
-        $who = $s['signer'] ? '"' . $s['signer'] . '"' . ($ours ? ' (this Nextcloud\'s seal)' : '') : 'an unknown signer';
+        $who = $s['signer'] ? '"' . $s['signer'] . '"' . ($ours ? ' ' . L::t('(this Nextcloud\'s seal)') : '') : L::t('an unknown signer');
         if ($s['valid'] && $s['wholeFile']) {
-            $text = "Digital seal intact: sealed by $who, nothing changed since.";
+            $text = L::t('Digital seal intact: sealed by %s, nothing changed since.', [$who]);
         } elseif ($s['valid']) {
-            $text = "The PDF was changed after it was sealed by $who.";
+            $text = L::t('The PDF was changed after it was sealed by %s.', [$who]);
         } else {
-            $text = "Digital seal broken: this PDF no longer matches the seal by $who.";
+            $text = L::t('Digital seal broken: this PDF no longer matches the seal by %s.', [$who]);
         }
         $ts = $s['timestamp'] ?? null;
         if ($ts !== null) {
-            $text .= $ts['valid']
-                ? ' Trusted timestamp from ' . ($ts['authority'] ?? 'a timestamp service') . ': sealed ' . Util::fmtTime($ts['time']) . '.'
-                : ' It carries a trusted timestamp that does not check out.';
+            $text .= ' ' . ($ts['valid']
+                ? L::t('Trusted timestamp from %1$s: sealed %2$s.', [$ts['authority'] ?? L::t('a timestamp service'), L::time($ts['time'])])
+                : L::t('It carries a trusted timestamp that does not check out.'));
         }
         return ['ok' => $s['valid'] && $s['wholeFile'], 'text' => $text, 'timestamp' => $ts, 'signer' => $s['signer'], 'fingerprint' => $s['fingerprint'], 'ours' => $ours];
     }
@@ -79,10 +79,10 @@ class VerifyService
             $out['title'] = $e['title'];
             $out['envelopeId'] = $e['uid'];
             $out['sender'] = $v['owner']['name'];
-            $out['completedAt'] = $e['completed_at'] ? Util::fmtTime($e['completed_at']) : null;
+            $out['completedAt'] = $e['completed_at'] ? L::time($e['completed_at']) : null;
         }
         if (isset($v['recipients'])) {
-            $out['signers'] = array_map(fn($r) => ['name' => $r['name'], 'signedAt' => Util::fmtTime($r['signed_at'])], $v['recipients']);
+            $out['signers'] = array_map(fn($r) => ['name' => $r['name'], 'signedAt' => L::time($r['signed_at'])], $v['recipients']);
             $out['auditIntact'] = $v['chainOk'];
         }
         return $out;

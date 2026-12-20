@@ -58,12 +58,12 @@ class SealService
         }
         $url = trim($url);
         if (!preg_match('#^https?://[^\s/]+#i', $url) || strlen($url) > 500) {
-            throw new SealException('Enter the web address of a timestamp service, starting with http:// or https://.');
+            throw new SealException(L::t('Enter the web address of a timestamp service, starting with http:// or https://.'));
         }
         try {
             $t = $this->timestamp($url, random_bytes(32));
         } catch (\Throwable $e) {
-            throw new SealException('That timestamp service did not work: ' . $e->getMessage());
+            throw new SealException(L::t('That timestamp service did not work: %s', [$e->getMessage()]));
         }
         $this->config->setValueString(self::APP, 'tsa_url', $url);
         $i = Timestamp::info($t);
@@ -95,9 +95,9 @@ class SealService
 
     public function setMode(string $mode): void
     {
-        if (!in_array($mode, self::MODES, true)) throw new SealException('Unknown seal mode.');
+        if (!in_array($mode, self::MODES, true)) throw new SealException(L::t('Unknown seal mode.'));
         if ($mode === 'custom' && $this->stored('custom') === null) {
-            throw new SealException('Upload a certificate first.');
+            throw new SealException(L::t('Upload a certificate first.'));
         }
         $this->config->setValueString(self::APP, 'seal_mode', $mode);
     }
@@ -182,12 +182,12 @@ class SealService
     {
         $this->clearErrors();
         if (!openssl_pkcs12_read($p12, $parts, $password)) {
-            throw new SealException('Could not open the certificate file. Check the password. Files exported with old encryption (RC2/3DES) may need re-exporting with AES.');
+            throw new SealException(L::t('Could not open the certificate file. Check the password. Files exported with old encryption (RC2/3DES) may need re-exporting with AES.'));
         }
-        if (empty($parts['cert']) || empty($parts['pkey'])) throw new SealException('The file must contain both a certificate and its private key.');
-        if (!openssl_x509_check_private_key($parts['cert'], $parts['pkey'])) throw new SealException('The private key does not belong to the certificate.');
+        if (empty($parts['cert']) || empty($parts['pkey'])) throw new SealException(L::t('The file must contain both a certificate and its private key.'));
+        if (!openssl_x509_check_private_key($parts['cert'], $parts['pkey'])) throw new SealException(L::t('The private key does not belong to the certificate.'));
         $x = openssl_x509_parse($parts['cert']);
-        if (!$x || ($x['validTo_time_t'] ?? 0) < time()) throw new SealException('That certificate has expired.');
+        if (!$x || ($x['validTo_time_t'] ?? 0) < time()) throw new SealException(L::t('That certificate has expired.'));
         if (!openssl_pkey_export($parts['pkey'], $keyPem, null, ['config' => __DIR__ . '/../../resources/openssl.cnf'])) {
             throw new SealException('Could not read the private key: ' . $this->lastError());
         }

@@ -97,21 +97,21 @@ class TemplateService
      */
     public function saveFromDraft(IUser $owner, array $env, string $name, array $roles, ?array $existing = null): array
     {
-        if ($env['status'] !== 'draft') throw new \DomainException('Only drafts can be saved as templates.');
+        if ($env['status'] !== 'draft') throw new \DomainException(L::t('Only drafts can be saved as templates.'));
         $name = trim($name);
-        if ($name === '' || mb_strlen($name) > 200) throw new \DomainException('Enter a template name (up to 200 characters).');
+        if ($name === '' || mb_strlen($name) > 200) throw new \DomainException(L::t('Enter a template name (up to 200 characters).'));
         if ($existing === null && count($this->store->templatesOwnedBy($owner->getUID())) >= self::MAX_TEMPLATES) {
-            throw new \DomainException('You have reached the limit of ' . self::MAX_TEMPLATES . ' templates.');
+            throw new \DomainException(L::t('You have reached the limit of %s templates.', [self::MAX_TEMPLATES]));
         }
         $recips = $this->store->recipients((int) $env['id']);
-        if (!$recips) throw new \DomainException('Add at least one recipient before saving a template.');
+        if (!$recips) throw new \DomainException(L::t('Add at least one recipient before saving a template.'));
         $index = [];
         $out = [];
         foreach ($recips as $i => $r) {
             $in = is_array($roles[$i] ?? null) ? $roles[$i] : [];
             $role = trim((string) ($in['role'] ?? $r['role'] ?? ''));
             if ($role === '') $role = 'Signer ' . ($i + 1);
-            if (mb_strlen($role) > 120) throw new \DomainException('Role names can be up to 120 characters.');
+            if (mb_strlen($role) > 120) throw new \DomainException(L::t('Role names can be up to 120 characters.'));
             $entry = ['role' => $role, 'order' => (int) $r['routing_order']];
             if (!empty($in['keep'])) {
                 if (!empty($r['user_id'])) {
@@ -125,14 +125,14 @@ class TemplateService
             $out[] = $entry;
         }
         $lower = array_map('mb_strtolower', array_column($out, 'role'));
-        if (count(array_unique($lower)) !== count($lower)) throw new \DomainException('Give each role a different name.');
+        if (count(array_unique($lower)) !== count($lower)) throw new \DomainException(L::t('Give each role a different name.'));
         $fields = [];
         foreach ($this->store->fields((int) $env['id']) as $f) {
             $fields[] = ['r' => $index[(int) $f['recipient_id']] ?? 0, 'type' => $f['type'], 'page' => (int) $f['page'],
                 'x' => (float) $f['x'], 'y' => (float) $f['y'], 'w' => (float) $f['w'], 'h' => (float) $f['h'], 'required' => (bool) $f['required']];
         }
         $pdf = $this->files->get($env['uid'], 'original');
-        if ($pdf === null) throw new \DomainException('The draft\'s PDF is missing.');
+        if ($pdf === null) throw new \DomainException(L::t('The draft\'s PDF is missing.'));
         $data = [
             'name' => mb_substr($name, 0, 200),
             'title' => $env['title'],
@@ -170,7 +170,7 @@ class TemplateService
     {
         $pdf = $this->files->get(self::folder($t), 'original');
         if ($pdf === null || hash('sha256', $pdf) !== $t['original_sha256']) {
-            throw new \DomainException('This template\'s PDF is missing or damaged.');
+            throw new \DomainException(L::t('This template\'s PDF is missing or damaged.'));
         }
         $uid = Util::randomId(10);
         $this->files->put($uid, 'original', $pdf);
@@ -228,11 +228,11 @@ class TemplateService
     public function update(IUser $owner, array $t, string $name, array $groupIds): void
     {
         $name = trim($name);
-        if ($name === '' || mb_strlen($name) > 200) throw new \DomainException('Enter a template name (up to 200 characters).');
+        if ($name === '' || mb_strlen($name) > 200) throw new \DomainException(L::t('Enter a template name (up to 200 characters).'));
         $allowed = array_column($this->shareableGroups($owner), 'id');
         $groupIds = array_values(array_unique(array_map('strval', $groupIds)));
         foreach ($groupIds as $g) {
-            if (!in_array($g, $allowed, true)) throw new \DomainException('You can only share with groups you belong to.');
+            if (!in_array($g, $allowed, true)) throw new \DomainException(L::t('You can only share with groups you belong to.'));
         }
         $this->store->update(Store::T, (int) $t['id'], ['name' => $name, 'share_groups' => json_encode($groupIds), 'updated_at' => Util::now()]);
     }

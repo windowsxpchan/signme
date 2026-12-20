@@ -34,7 +34,7 @@
     var wrap = document.createElement('div');
     wrap.className = 'signme-files-modal';
     wrap.innerHTML = '<div class="signme-files-card" role="dialog" aria-modal="true">' + html +
-      '<div class="signme-files-actions"><button type="button" class="signme-files-close">Close</button></div></div>';
+      '<div class="signme-files-actions"><button type="button" class="signme-files-close">' + esc(t('signme', 'Close')) + '</button></div></div>';
     wrap.addEventListener('click', function (e) {
       if (e.target === wrap || e.target.classList.contains('signme-files-close')) wrap.remove();
     });
@@ -47,30 +47,29 @@
   }
 
   function verify(node) {
-    var m = modal('<h2>Checking signature…</h2><p>Comparing this file with completed SignMe envelopes.</p>');
+    var m = modal('<h2>' + esc(t('signme', 'Checking signature…')) + '</h2><p>' + esc(t('signme', 'Comparing this file with completed SignMe envelopes.')) + '</p>');
     fetch(url('/verify/file/' + fileId(node)), { headers: { Accept: 'application/json', requesttoken: token() }, credentials: 'same-origin' })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || 'Check failed'); return d; }); })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || t('signme', 'Check failed')); return d; }); })
       .then(function (d) {
         var card = m.querySelector('.signme-files-card');
         var body;
         if (d.result === 'genuine') {
-          body = '<h2 class="ok">✔ Genuine signed document</h2><p><b>' + esc(d.title) + '</b> was completed on ' + esc(d.completedAt) +
-            ' and has not been changed since.</p><p>Sent by ' + esc(d.sender) + '. Signed by ' +
-            (d.signers || []).map(function (s) { return esc(s.name); }).join(', ') + '.</p>' +
-            (d.auditIntact ? '' : '<p class="warn">Warning: the envelope\'s audit trail failed its integrity check.</p>');
+          body = '<h2 class="ok">✔ ' + esc(t('signme', 'Genuine signed document')) + '</h2><p>' + t('signme', '"{title}" was completed on {date} and has not been changed since.', { title: d.title, date: d.completedAt }) +
+            '</p><p>' + t('signme', 'Sent by {sender}. Signed by {signers}.', { sender: d.sender, signers: (d.signers || []).map(function (s) { return s.name; }).join(', ') }) + '</p>' +
+            (d.auditIntact ? '' : '<p class="warn">' + esc(t('signme', 'Warning: the envelope\'s audit trail failed its integrity check.')) + '</p>');
         } else if (d.result === 'original') {
-          body = '<h2 class="warn">Unsigned original</h2><p>This is the original upload of <b>' + esc(d.title) + '</b>, not the signed copy. Use the PDF named "(signed)".</p>';
+          body = '<h2 class="warn">' + esc(t('signme', 'Unsigned original')) + '</h2><p>' + t('signme', 'This is the original upload of "{title}", not the signed copy. Use the PDF named "(signed)".', { title: d.title }) + '</p>';
         } else {
-          body = '<h2 class="err">✖ No match</h2><p>This file is not a completed SignMe document, or it has been changed after signing.</p>';
+          body = '<h2 class="err">✖ ' + esc(t('signme', 'No match')) + '</h2><p>' + esc(t('signme', 'This file is not a completed SignMe document, or it has been changed after signing.')) + '</p>';
         }
         if (d.seal) body += '<p class="' + (d.seal.ok ? 'ok' : 'err') + '">' + (d.seal.ok ? '✔ ' : '✖ ') + esc(d.seal.text) + '</p>';
         body += '<p class="mono">SHA-256 ' + esc(d.sha256) + '</p>';
-        if (d.url) body += '<p><a href="' + esc(d.url) + '">Open the envelope</a></p>';
-        card.innerHTML = body + '<div class="signme-files-actions"><button type="button" class="signme-files-close">Close</button></div>';
+        if (d.url) body += '<p><a href="' + esc(d.url) + '">' + esc(t('signme', 'Open the envelope')) + '</a></p>';
+        card.innerHTML = body + '<div class="signme-files-actions"><button type="button" class="signme-files-close">' + esc(t('signme', 'Close')) + '</button></div>';
       })
       .catch(function (e) {
-        m.querySelector('.signme-files-card').innerHTML = '<h2 class="err">Could not check this file</h2><p>' + esc(e.message) +
-          '</p><div class="signme-files-actions"><button type="button" class="signme-files-close">Close</button></div>';
+        m.querySelector('.signme-files-card').innerHTML = '<h2 class="err">' + esc(t('signme', 'Could not check this file')) + '</h2><p>' + esc(e.message) +
+          '</p><div class="signme-files-actions"><button type="button" class="signme-files-close">' + esc(t('signme', 'Close')) + '</button></div>';
       });
   }
 
@@ -92,8 +91,8 @@
   }
 
   var actions = [
-    action('signme-request', 'Request signatures', ICON_SIGN, 40, function (n) { window.location.href = url('/new') + '?fileId=' + fileId(n); }),
-    action('signme-verify', 'Verify signature', ICON_VERIFY, 41, verify),
+    action('signme-request', t('signme', 'Request signatures'), ICON_SIGN, 40, function (n) { window.location.href = url('/new') + '?fileId=' + fileId(n); }),
+    action('signme-verify', t('signme', 'Verify signature'), ICON_VERIFY, 41, verify),
   ];
 
   // @nextcloud/files v4

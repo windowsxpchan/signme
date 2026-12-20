@@ -14,7 +14,7 @@ function askPassword(again, attempt) {
   status.hidden = true;
   retry = attempt;
   pwMsg.hidden = !again;
-  pwMsg.textContent = again ? 'That password does not open this PDF. Try again.' : '';
+  pwMsg.textContent = again ? t('signme', 'That password does not open this PDF. Try again.') : '';
   pwForm.hidden = false;
   pwInput.value = '';
   pwInput.focus();
@@ -26,7 +26,7 @@ function handle(data, attempt) {
 }
 
 document.querySelectorAll('.use-template').forEach((b) => b.addEventListener('click', async () => {
-  busy('Creating a draft from the template…');
+  busy(t('signme', 'Creating a draft from the template…'));
   try {
     const r = await postJson(cfg.useUrl.replace('__UID__', b.dataset.uid));
     location.href = r.redirect;
@@ -34,7 +34,7 @@ document.querySelectorAll('.use-template').forEach((b) => b.addEventListener('cl
 }));
 
 async function fromFiles(fileId, password) {
-  busy('Opening the document…');
+  busy(t('signme', 'Opening the document…'));
   try {
     const r = await postJson(cfg.createUrl, password ? { fileId, password } : { fileId });
     location.href = r.redirect;
@@ -46,8 +46,8 @@ async function fromFiles(fileId, password) {
 async function upload(file, password) {
   if (!file) return;
   if (file.type && file.type !== 'application/pdf') return fail('That file is not a PDF.');
-  if (file.size > 25 * 1024 * 1024) return fail('Choose a PDF up to 25 MB.');
-  busy((password ? 'Unlocking ' : 'Uploading ') + file.name + '…');
+  if (file.size > 25 * 1024 * 1024) return fail(t('signme', 'Choose a PDF up to 25 MB.'));
+  busy(password ? t('signme', 'Unlocking {name}…', { name: file.name }, undefined, { escape: false }) : t('signme', 'Uploading {name}…', { name: file.name }, undefined, { escape: false }));
   const body = new FormData();
   body.append('file', file);
   if (password) body.append('password', password);
@@ -55,7 +55,7 @@ async function upload(file, password) {
     const res = await fetch(cfg.createUrl, { method: 'POST', body, headers: { requesttoken: requestToken(), Accept: 'application/json' }, credentials: 'same-origin' });
     const data = await res.json().catch(() => ({}));
     if (handle(data, (pw) => upload(file, pw))) return;
-    if (!res.ok || !data.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    if (!res.ok || !data.ok) throw new Error(data.error || t('signme', 'Upload failed ({status})', { status: res.status }, undefined, { escape: false }));
     location.href = data.redirect;
   } catch (e) { fail(e.message); }
 }

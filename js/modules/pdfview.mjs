@@ -40,7 +40,7 @@ export async function renderDocument(url, container, workerUrl) {
     layer.dataset.page = String(i - 1);
     const num = document.createElement('div');
     num.className = 'page-num';
-    num.textContent = `Page ${i} of ${pdf.numPages}`;
+    num.textContent = t('signme', 'Page {page} of {pages}', { page: i, pages: pdf.numPages }, undefined, { escape: false });
     wrap.append(canvas, layer);
     container.append(wrap, num);
 
@@ -71,7 +71,7 @@ export async function postJson(url, body) {
   let data = {};
   try { data = await res.json(); } catch { /* non-JSON error page */ }
   if (!res.ok || !data.ok) {
-    const err = new Error(data.error || data.message || `Request failed (${res.status})`);
+    const err = new Error(data.error || data.message || t('signme', 'Request failed ({status})', { status: res.status }, undefined, { escape: false }));
     err.data = data;
     throw err;
   }
@@ -81,17 +81,17 @@ export async function postJson(url, body) {
 export async function getJson(url) {
   const res = await fetch(url, { headers: { Accept: 'application/json', requesttoken: requestToken() }, credentials: 'same-origin' });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok || data.ok === false) throw new Error(data.error || t('signme', 'Request failed ({status})', { status: res.status }, undefined, { escape: false }));
   return data;
 }
 
 export const FIELD_TYPES = {
-  signature: { label: 'Signature', w: 170, h: 46 },
-  initials: { label: 'Initials', w: 64, h: 40 },
-  date: { label: 'Date signed', w: 110, h: 20 },
-  name: { label: 'Full name', w: 160, h: 20 },
-  text: { label: 'Text', w: 160, h: 20 },
-  checkbox: { label: 'Checkbox', w: 16, h: 16 },
+  signature: { label: t('signme', 'Signature'), w: 170, h: 46 },
+  initials: { label: t('signme', 'Initials'), w: 64, h: 40 },
+  date: { label: t('signme', 'Date signed'), w: 110, h: 20 },
+  name: { label: t('signme', 'Full name'), w: 160, h: 20 },
+  text: { label: t('signme', 'Text'), w: 160, h: 20 },
+  checkbox: { label: t('signme', 'Checkbox'), w: 16, h: 16 },
 };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

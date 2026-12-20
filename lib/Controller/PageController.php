@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Controller;
 
+use OCA\SignMe\Service\L;
 use OCA\SignMe\Db\Store;
 use OCA\SignMe\Service\AccessService;
 use OCA\SignMe\Service\AuditService;
@@ -153,7 +154,7 @@ class PageController extends Controller
     public function newForm(): TemplateResponse
     {
         if (!$this->access->canSend($this->me())) {
-            return $this->page('message', ['title' => 'Sending is not enabled for you', 'text' => 'Your administrator has limited who can send documents for signature.'], Http::STATUS_FORBIDDEN);
+            return $this->page('message', ['title' => L::t('Sending is not enabled for you'), 'text' => L::t('Your administrator has limited who can send documents for signature.')], Http::STATUS_FORBIDDEN);
         }
         Util::addScript('signme', 'signme-new');
         return $this->page('new', [
@@ -169,25 +170,25 @@ class PageController extends Controller
     {
         $me = $this->me();
         if (!$this->access->canSend($me)) {
-            return $this->fail('Your administrator has limited who can send documents for signature.', Http::STATUS_FORBIDDEN);
+            return $this->fail(L::t('Your administrator has limited who can send documents for signature.'), Http::STATUS_FORBIDDEN);
         }
         try {
             if ($fileId) {
                 $file = $this->files->userPdf($me->getUID(), $fileId);
                 if (!$file) {
-                    return $this->fail('That PDF could not be found in your Files.', Http::STATUS_NOT_FOUND);
+                    return $this->fail(L::t('That PDF could not be found in your Files.'), Http::STATUS_NOT_FOUND);
                 }
                 if ($file->getSize() > FileService::MAX_BYTES) {
-                    return $this->fail('Choose a PDF up to 25 MB.');
+                    return $this->fail(L::t('Choose a PDF up to 25 MB.'));
                 }
                 $env = $this->envelopes->create($me, $file->getContent(), $file->getName(), $file->getId(), $password);
             } else {
                 $up = $this->request->getUploadedFile('file');
                 if (!is_array($up) || ($up['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) {
-                    return $this->fail('Choose a PDF to upload.');
+                    return $this->fail(L::t('Choose a PDF to upload.'));
                 }
                 if ($up['size'] > FileService::MAX_BYTES) {
-                    return $this->fail('Choose a PDF up to 25 MB.');
+                    return $this->fail(L::t('Choose a PDF up to 25 MB.'));
                 }
                 $env = $this->envelopes->create($me, (string) file_get_contents($up['tmp_name']), basename((string) $up['name']), null, $password);
             }
@@ -253,7 +254,7 @@ class PageController extends Controller
     {
         $env = $this->owned($uid);
         if (!$env) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         try {
             $this->envelopes->savePrepare($env, $this->request->getParams(), $this->access->allowExternal());
@@ -268,10 +269,10 @@ class PageController extends Controller
     {
         $env = $this->owned($uid);
         if (!$env) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         if (!$this->access->canSend($this->me())) {
-            return $this->fail('Your administrator has limited who can send documents for signature.', Http::STATUS_FORBIDDEN);
+            return $this->fail(L::t('Your administrator has limited who can send documents for signature.'), Http::STATUS_FORBIDDEN);
         }
         try {
             $this->envelopes->send($env);
@@ -344,7 +345,7 @@ class PageController extends Controller
     {
         $env = $this->managed($uid);
         if (!$env) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         try {
             $this->envelopes->void($env, $reason, $this->actor());
@@ -360,10 +361,10 @@ class PageController extends Controller
         $env = $this->managed($uid);
         $r = $env ? $this->store->recipient($rid) : null;
         if (!$env || !$r || (int) $r['envelope_id'] !== (int) $env['id']) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         if (!$this->envelopes->isActive($env, $r)) {
-            return $this->fail('This recipient cannot be reminded right now.', Http::STATUS_CONFLICT);
+            return $this->fail(L::t('This recipient cannot be reminded right now.'), Http::STATUS_CONFLICT);
         }
         $this->envelopes->invite($env, $r, true);
         return new JSONResponse(['ok' => true]);
@@ -374,15 +375,15 @@ class PageController extends Controller
     {
         $env = $this->managed($uid);
         if (!$env || $env['status'] !== 'completed') {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         if (!empty($env['final_sha256'])) {
             // Re-sealing would produce a different file and orphan the copies already handed out.
-            return $this->fail('This document has already been sealed.', Http::STATUS_CONFLICT);
+            return $this->fail(L::t('This document has already been sealed.'), Http::STATUS_CONFLICT);
         }
         return $this->envelopes->seal((int) $env['id'])
             ? new JSONResponse(['ok' => true])
-            : $this->fail('The signed PDF could not be generated. See the audit trail for details.', Http::STATUS_INTERNAL_SERVER_ERROR);
+            : $this->fail(L::t('The signed PDF could not be generated. See the audit trail for details.'), Http::STATUS_INTERNAL_SERVER_ERROR);
     }
 
     #[NoAdminRequired]
@@ -390,7 +391,7 @@ class PageController extends Controller
     {
         $env = $this->owned($uid);
         if (!$env) {
-            return $this->fail('Not found', Http::STATUS_NOT_FOUND);
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
         }
         try {
             $this->envelopes->deleteDraft($env);

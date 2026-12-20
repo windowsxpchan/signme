@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\SignMe\Controller;
 
+use OCA\SignMe\Service\L;
 use OCA\SignMe\Service\AccessService;
 use OCA\SignMe\Service\SealException;
 use OCA\SignMe\Service\SealService;
@@ -58,10 +59,10 @@ class SettingsController extends Controller
     {
         $up = $this->request->getUploadedFile('p12');
         if (!is_array($up) || ($up['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) {
-            return new JSONResponse(['error' => 'Choose a .p12 or .pfx file.'], Http::STATUS_UNPROCESSABLE_ENTITY);
+            return new JSONResponse(['error' => L::t('Choose a .p12 or .pfx file.')], Http::STATUS_UNPROCESSABLE_ENTITY);
         }
         if ($up['size'] > 1024 * 1024) {
-            return new JSONResponse(['error' => 'That file is too large to be a certificate.'], Http::STATUS_UNPROCESSABLE_ENTITY);
+            return new JSONResponse(['error' => L::t('That file is too large to be a certificate.')], Http::STATUS_UNPROCESSABLE_ENTITY);
         }
         try {
             $this->seal->import((string) file_get_contents($up['tmp_name']), $password);

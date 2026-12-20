@@ -1,5 +1,6 @@
 <?php
 /** @var array $_ */
+/** @var \OCP\IL10N $l */
 use OCA\SignMe\Service\View;
 use OCA\SignMe\Service\Util;
 $u = $_['urls'];
@@ -8,23 +9,24 @@ $tab = function (string $view, string $label, ?int $count = null) use ($u, $_) {
     $c = $count ? '<span class="count">' . (int) $count . '</span>' : '';
     return '<a' . $cls . ' href="' . Util::h($u->linkToRoute('signme.page.index', ['view' => $view])) . '">' . Util::h($label) . $c . '</a>';
 };
-$filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'declined' => 'Declined', 'voided' => 'Voided', 'expired' => 'Expired'];
+$filters = ['' => $l->t('All'), 'sent' => $l->t('Waiting'), 'completed' => $l->t('Completed'), 'declined' => $l->t('Declined'), 'voided' => $l->t('Voided'), 'expired' => $l->t('Expired')];
+$whoLabel = $_['view'] === 'inbox' ? $l->t('From') : $l->t('Recipients');
 ?>
 <div id="app-content" class="signme">
 <div class="signme-page">
   <div class="page-head">
-    <h2>Signatures</h2>
+    <h2><?php p($l->t('Signatures')); ?></h2>
     <div class="row">
-      <a class="btn" href="<?php p($u->linkToRoute('signme.verify.form')); ?>">Verify a document</a>
-      <?php if ($_['canSend']): ?><a class="btn primary" href="<?php p($u->linkToRoute('signme.page.newForm')); ?>">+ Request signatures</a><?php endif; ?>
+      <a class="btn" href="<?php p($u->linkToRoute('signme.verify.form')); ?>"><?php p($l->t('Verify a document')); ?></a>
+      <?php if ($_['canSend']): ?><a class="btn primary" href="<?php p($u->linkToRoute('signme.page.newForm')); ?>"><?php p($l->t('+ Request signatures')); ?></a><?php endif; ?>
     </div>
   </div>
 
   <nav class="tabs">
-    <?php print_unescaped($tab('inbox', 'For me to sign', $_['waiting'])); ?>
-    <?php if ($_['canSend'] || $_['view'] === 'sent'): ?><?php print_unescaped($tab('sent', 'Sent')); ?><?php print_unescaped($tab('drafts', 'Drafts', $_['draftCount'])); ?><?php endif; ?>
-    <?php if ($_['canSend']): ?><?php print_unescaped($tab('templates', 'Templates')); ?><?php endif; ?>
-    <?php if ($_['canOversee']): ?><?php print_unescaped($tab('all', 'Everyone\'s envelopes')); ?><?php endif; ?>
+    <?php print_unescaped($tab('inbox', $l->t('For me to sign'), $_['waiting'])); ?>
+    <?php if ($_['canSend'] || $_['view'] === 'sent'): ?><?php print_unescaped($tab('sent', $l->t('Sent'))); ?><?php print_unescaped($tab('drafts', $l->t('Drafts'), $_['draftCount'])); ?><?php endif; ?>
+    <?php if ($_['canSend']): ?><?php print_unescaped($tab('templates', $l->t('Templates'))); ?><?php endif; ?>
+    <?php if ($_['canOversee']): ?><?php print_unescaped($tab('all', $l->t('Everyone\'s envelopes'))); ?><?php endif; ?>
   </nav>
 
   <?php if (in_array($_['view'], ['sent', 'all'], true)): ?>
@@ -41,8 +43,8 @@ $filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'decli
     <?php if (!$_['templates']): ?>
       <div class="empty">
         <div class="big">📄</div>
-        <p>No templates yet.</p>
-        <p class="muted">Prepare a document as usual, then choose <b>Save as template</b> in the sidebar. Give each recipient a role, like <i>Tenant</i> or <i>Landlord</i>, to fill in each time.</p>
+        <p><?php p($l->t('No templates yet.')); ?></p>
+        <p class="muted"><?php p($l->t('Prepare a document as usual, then choose "Save as template" in the sidebar. Give each recipient a role, like Tenant or Landlord, to fill in each time.')); ?></p>
       </div>
     <?php else: ?>
       <div class="tpl-list">
@@ -51,26 +53,26 @@ $filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'decli
           <div class="tpl-head">
             <div>
               <h3><?php p($t['name']); ?></h3>
-              <div class="muted small"><?php p($t['pages'] . ' page' . ($t['pages'] === 1 ? '' : 's') . ' · ' . $t['fieldCount'] . ' field' . ($t['fieldCount'] === 1 ? '' : 's') . ' · updated ' . View::date($t['updated'])); ?>
-                <?php if (!$t['mine']): ?> · shared by <?php p($t['owner']); ?><?php elseif ($t['shareGroups']): ?> · shared with <?php p(implode(', ', $t['shareGroupNames'])); ?><?php endif; ?></div>
+              <div class="muted small"><?php p($l->n('%n page', '%n pages', $t['pages']) . ' · ' . $l->n('%n field', '%n fields', $t['fieldCount']) . ' · ' . $l->t('updated %s', [View::date($t['updated'])])); ?>
+                <?php if (!$t['mine']): ?> · <?php p($l->t('shared by %s', [$t['owner']])); ?><?php elseif ($t['shareGroups']): ?> · <?php p($l->t('shared with %s', [implode(', ', $t['shareGroupNames'])])); ?><?php endif; ?></div>
               <div class="roles"><?php foreach ($t['roles'] as $r): ?><span class="badge"><?php p($r); ?></span><?php endforeach; ?></div>
             </div>
-            <button type="button" class="btn primary tpl-use">Use template</button>
+            <button type="button" class="btn primary tpl-use"><?php p($l->t('Use template')); ?></button>
           </div>
           <?php if ($t['mine']): ?>
           <details>
-            <summary>Rename, share or delete</summary>
+            <summary><?php p($l->t('Rename, share or delete')); ?></summary>
             <form class="tpl-manage">
-              <label class="small-label">Name<input name="name" maxlength="200" value="<?php p($t['name']); ?>" required></label>
+              <label class="small-label"><?php p($l->t('Name')); ?><input name="name" maxlength="200" value="<?php p($t['name']); ?>" required></label>
               <?php if ($_['shareGroups']): ?>
-                <div><b class="small">Share with groups</b> <span class="muted small">(members can use it, only you can change it)</span>
+                <div><b class="small"><?php p($l->t('Share with groups')); ?></b> <span class="muted small"><?php p($l->t('(members can use it, only you can change it)')); ?></span>
                   <div class="groups"><?php foreach ($_['shareGroups'] as $g): ?>
                     <label class="check"><input type="checkbox" name="groups" value="<?php p($g['id']); ?>" <?php if (in_array($g['id'], $t['shareGroups'], true)) p('checked'); ?>> <?php p($g['name']); ?></label>
                   <?php endforeach; ?></div>
                 </div>
               <?php endif; ?>
-              <p class="muted small">To change the document or its fields, use the template, adjust the draft, then choose <b>Update template</b> in the sidebar.</p>
-              <div class="row"><button type="submit" class="btn">Save</button><button type="button" class="btn danger tpl-delete">Delete template</button></div>
+              <p class="muted small"><?php p($l->t('To change the document or its fields, use the template, adjust the draft, then choose "Update template" in the sidebar.')); ?></p>
+              <div class="row"><button type="submit" class="btn"><?php p($l->t('Save')); ?></button><button type="button" class="btn danger tpl-delete"><?php p($l->t('Delete template')); ?></button></div>
             </form>
           </details>
           <?php endif; ?>
@@ -82,19 +84,19 @@ $filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'decli
     <div class="empty">
       <div class="big">✍</div>
       <?php if ($_['view'] === 'inbox'): ?>
-        <p>Nothing has been sent to you for signature yet.</p>
+        <p><?php p($l->t('Nothing has been sent to you for signature yet.')); ?></p>
       <?php elseif ($_['view'] === 'drafts'): ?>
-        <p>No drafts.</p>
+        <p><?php p($l->t('No drafts.')); ?></p>
       <?php else: ?>
-        <p>No envelopes here yet.</p>
+        <p><?php p($l->t('No envelopes here yet.')); ?></p>
       <?php endif; ?>
       <?php if ($_['canSend'] && $_['view'] !== 'inbox'): ?>
-        <p class="muted">Choose <b>Request signatures</b> above, or open a PDF in Files and pick <b>Request signatures</b> from its menu.</p>
+        <p class="muted"><?php p($l->t('Choose "Request signatures" above, or open a PDF in Files and pick "Request signatures" from its menu.')); ?></p>
       <?php endif; ?>
     </div>
   <?php else: ?>
     <table class="list">
-      <thead><tr><th>Document</th><th><?php p($_['view'] === 'inbox' ? 'From' : 'Recipients'); ?></th><th>Status</th><th>Created</th></tr></thead>
+      <thead><tr><th><?php p($l->t('Document')); ?></th><th><?php p($whoLabel); ?></th><th><?php p($l->t('Status')); ?></th><th><?php p($l->t('Created')); ?></th></tr></thead>
       <tbody>
       <?php foreach ($_['list'] as $row): $e = $row['env'];
           if ($_['view'] === 'inbox' && in_array($row['myStatus'], ['sent', 'viewed'], true) && $e['status'] === 'sent') {
@@ -105,23 +107,23 @@ $filters = ['' => 'All', 'sent' => 'Waiting', 'completed' => 'Completed', 'decli
               $link = $u->linkToRoute('signme.page.show', ['uid' => $e['uid']]);
           } ?>
         <tr>
-          <td data-label="Document"><a class="title" href="<?php p($link); ?>"><?php p($e['title']); ?></a>
-            <?php if ($_['view'] === 'all' && $e['owner_uid']): ?><div class="muted small">Sent by <?php p($row['owner']); ?></div><?php endif; ?></td>
-          <td data-label="<?php p($_['view'] === 'inbox' ? 'From' : 'Recipients'); ?>">
+          <td data-label="<?php p($l->t('Document')); ?>"><a class="title" href="<?php p($link); ?>"><?php p($e['title']); ?></a>
+            <?php if ($_['view'] === 'all' && $e['owner_uid']): ?><div class="muted small"><?php p($l->t('Sent by %s', [$row['owner']])); ?></div><?php endif; ?></td>
+          <td data-label="<?php p($whoLabel); ?>">
             <?php if ($_['view'] === 'inbox'): ?><?php p($row['owner']); ?>
             <?php else: ?><span class="muted small"><?php p($row['names'] ?: '—'); ?></span><?php endif; ?></td>
-          <td data-label="Status">
+          <td data-label="<?php p($l->t('Status')); ?>">
             <?php if ($_['view'] === 'inbox' && in_array($row['myStatus'], ['sent', 'viewed'], true) && $e['status'] === 'sent'): ?>
-              <span class="badge action">Needs your signature</span>
+              <span class="badge action"><?php p($l->t('Needs your signature')); ?></span>
             <?php else: ?>
               <?php print_unescaped(View::badge($e['status'])); ?>
             <?php endif; ?>
             <?php if ($e['status'] === 'sent' && $row['total']): ?>
               <div class="progress"><i style="width:<?php p((string) round(100 * $row['signed'] / $row['total'])); ?>%"></i></div>
-              <span class="muted small"><?php p($row['signed'] . ' of ' . $row['total'] . ' signed'); ?></span>
+              <span class="muted small"><?php p($l->t('%1$s of %2$s signed', [$row['signed'], $row['total']])); ?></span>
             <?php endif; ?>
           </td>
-          <td data-label="Created" class="muted small"><?php p(View::date($e['created_at'])); ?></td>
+          <td data-label="<?php p($l->t('Created')); ?>" class="muted small"><?php p(View::date($e['created_at'])); ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

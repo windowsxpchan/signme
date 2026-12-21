@@ -13,7 +13,7 @@ use OCP\Util;
 
 class Admin implements ISettings
 {
-    public function __construct(private AccessService $access, private SealService $seal, private IGroupManager $groups, private IURLGenerator $urls)
+    public function __construct(private AccessService $access, private SealService $seal, private IGroupManager $groups, private IURLGenerator $urls, private \OCA\SignMe\Service\BrandingService $branding)
     {
     }
 
@@ -38,6 +38,10 @@ class Admin implements ISettings
             'sealUploadUrl' => $this->urls->linkToRoute('signme.settings.sealUpload'),
             'tsaUrl' => $this->seal->tsaUrl(),
             'timestampUrl' => $this->urls->linkToRoute('signme.settings.timestamp'),
+            'brand' => $this->branding->forPage(),
+            'brandUrl' => $this->urls->linkToRoute('signme.settings.branding'),
+            'brandLogoUrl' => $this->urls->linkToRoute('signme.settings.brandingLogo'),
+            'brandLogoDeleteUrl' => $this->urls->linkToRoute('signme.settings.brandingLogoDelete'),
         ], '');
     }
 

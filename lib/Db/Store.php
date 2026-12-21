@@ -14,6 +14,7 @@ class Store
     public const F = 'signme_fields';
     public const A = 'signme_audit';
     public const T = 'signme_templates';
+    public const W = 'signme_webhooks';
 
     public function __construct(private IDBConnection $db)
     {
@@ -275,6 +276,49 @@ class Store
     public function setFieldValue(int $id, ?string $value): void
     {
         $this->update(self::F, $id, ['value' => $value]);
+    }
+
+    public function field(int $id): ?array
+    {
+        return $this->one(self::F, ['id' => $id]);
+    }
+
+    public function clearFieldValues(int $recipientId): void
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->update(self::F)->set('value', $qb->createNamedParameter(null))
+            ->where($qb->expr()->eq('recipient_id', $qb->createNamedParameter($recipientId, IQueryBuilder::PARAM_INT)));
+        $qb->executeStatement();
+    }
+
+    // ----------------------------------------------------------- webhooks
+
+    public function webhooks(string $ownerUid): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::W)
+            ->where($qb->expr()->eq('owner_uid', $qb->createNamedParameter($ownerUid)))
+            ->orderBy('id');
+        return $this->all($qb);
+    }
+
+    public function webhook(int $id): ?array
+    {
+        return $this->one(self::W, ['id' => $id]);
+    }
+
+    public function deleteWebhook(int $id): void
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->delete(self::W)->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+        $qb->executeStatement();
+    }
+
+    public function deleteWebhooksOf(string $ownerUid): void
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->delete(self::W)->where($qb->expr()->eq('owner_uid', $qb->createNamedParameter($ownerUid)));
+        $qb->executeStatement();
     }
 
     // -------------------------------------------------------------- audit

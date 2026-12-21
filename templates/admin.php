@@ -65,4 +65,21 @@
     </form>
     <p><span id="signme-seal-msg" class="muted" role="status"></span></p>
   </div>
+
+  <div id="signme-brand" data-url="<?php p($_['brandUrl']); ?>" data-logo-url="<?php p($_['brandLogoUrl']); ?>" data-logo-delete-url="<?php p($_['brandLogoDeleteUrl']); ?>">
+    <h3><?php p($l->t('Branding')); ?></h3>
+    <p class="desc"><?php p($l->t('Shown to people signing through an email link or in person, in signing emails, and on the certificate of completion.')); ?></p>
+    <form id="signme-brand-form" class="seal-upload">
+      <label class="small-label"><?php p($l->t('Company name')); ?><input id="signme-brand-name" maxlength="100" value="<?php p($_['brand']['company']); ?>"></label>
+      <label class="small-label"><?php p($l->t('Accent colour')); ?><input id="signme-brand-color" type="color" value="<?php p($_['brand']['color'] ?: '#0f766e'); ?>"></label>
+      <p><button type="submit"><?php p($l->t('Save')); ?></button></p>
+    </form>
+    <h4><?php p($l->t('Logo')); ?></h4>
+    <p><img id="signme-brand-logo" alt="" style="max-height:48px;max-width:240px"<?php if ($_['brand']['logoUrl']) { ?> src="<?php p($_['brand']['logoUrl']); ?>"<?php } else { p(' hidden'); } ?>></p>
+    <form id="signme-brand-logo-form" class="seal-upload">
+      <label class="small-label"><?php p($l->t('PNG or JPEG, up to 512 KB')); ?><input type="file" name="logo" accept="image/png,image/jpeg" required></label>
+      <p><button type="submit"><?php p($l->t('Upload logo')); ?></button> <button type="button" id="signme-brand-logo-remove"<?php if (!$_['brand']['logoUrl']) p(' hidden'); ?>><?php p($l->t('Remove logo')); ?></button></p>
+    </form>
+    <p><span id="signme-brand-msg" class="muted" role="status"></span></p>
+  </div>
 </div>

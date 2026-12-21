@@ -230,6 +230,7 @@ class PageController extends Controller
                 'title' => $env['title'],
                 'message' => (string) $env['message'],
                 'sequential' => (bool) $env['sequential'],
+                'allowReassign' => !empty($env['allow_reassign']),
                 'protected' => !empty($env['output_password']),
                 'protectRequested' => $protect === 1 && empty($env['output_password']),
                 'template' => $from ? ['name' => $from['name'], 'mine' => $from['owner_uid'] === $this->me()->getUID()] : null,
@@ -239,11 +240,12 @@ class PageController extends Controller
                 'expireDays' => (int) $env['expire_days'],
                 'recipients' => array_map(fn($r) => [
                     'id' => (int) $r['id'], 'userId' => $r['user_id'], 'name' => $r['name'], 'email' => (string) $r['email'], 'order' => (int) $r['routing_order'],
-                    'role' => (string) ($r['role'] ?? ''),
+                    'role' => (string) ($r['role'] ?? ''), 'inPerson' => !empty($r['in_person']), 'hasCode' => !empty($r['access_code']),
                 ], $recipients),
                 'fields' => array_map(fn($f) => [
                     'id' => (int) $f['id'], 'recipientId' => (int) $f['recipient_id'], 'type' => $f['type'], 'page' => (int) $f['page'],
                     'x' => (float) $f['x'], 'y' => (float) $f['y'], 'w' => (float) $f['w'], 'h' => (float) $f['h'], 'required' => (bool) $f['required'],
+                    'fkey' => (string) ($f['fkey'] ?? ''), 'options' => EnvelopeService::options($f) ?: new \stdClass(),
                 ], $fields),
             ],
         ], Http::STATUS_OK, true);
@@ -303,11 +305,24 @@ class PageController extends Controller
         }
         $fields = $this->store->fields((int) $env['id']);
         $sigs = [];
+        $attachments = [];
         foreach ($fields as $f) {
             if ($f['type'] === 'signature' && $f['value'] && !isset($sigs[$f['recipient_id']])) {
                 $sigs[$f['recipient_id']] = json_decode($f['value'], true);
             }
+            $a = EnvelopeService::attachment($f);
+            if ($a) {
+                $attachments[(int) $f['recipient_id']][] = $a + ['url' => $this->urls->linkToRoute('signme.page.attachment', ['uid' => $uid, 'fid' => (int) $f['id']])];
+            }
         }
+        $isOwner = $env['owner_uid'] === $me->getUID();
+        $host = [];
+        foreach ($recips as $r) {
+            if ($isOwner && !empty($r['in_person']) && $this->envelopes->isActive($env, $r)) {
+                $host[(int) $r['id']] = $this->urls->linkToRoute('signme.sign.hostPage', ['uid' => $uid, 'rid' => (int) $r['id']]);
+            }
+        }
+        $canManage = $this->access->canManage($me, $env);
         Util::addScript('signme', 'signme-show');
         return $this->page('show', [
             'env' => $env,
@@ -316,9 +331,15 @@ class PageController extends Controller
             'sigs' => $sigs,
             'events' => $this->audit->events((int) $env['id']),
             'chainOk' => $this->audit->verify((int) $env['id']),
-            'canManage' => $this->access->canManage($me, $env),
-            'isOwner' => $env['owner_uid'] === $me->getUID(),
+            'canManage' => $canManage,
+            'isOwner' => $isOwner,
             'signRid' => $mine,
+            'attachments' => $attachments,
+            'hostUrls' => $host,
+            'reassignConfig' => [
+                'usersUrl' => $this->urls->linkToRoute('signme.page.users'),
+                'allowExternal' => $this->access->allowExternal(),
+            ],
             'signedFileUrl' => $env['signed_file_id'] && $env['owner_uid'] === $me->getUID()
                 ? $this->urls->linkToRoute('files.view.showFile', ['fileid' => (int) $env['signed_file_id']]) : null,
         ]);
@@ -338,6 +359,46 @@ class PageController extends Controller
         }
         $name = $which === 'signed' ? FileService::signedName((string) $env['title']) : (string) $env['original_name'];
         return $this->pdf($bytes, $name, (bool) $download);
+    }
+
+    /** A file a signer attached, for people who can view the envelope. */
+    #[NoAdminRequired]
+    #[NoCSRFRequired]
+    public function attachment(string $uid, int $fid): Response
+    {
+        $env = $this->viewable($uid);
+        $f = $env ? $this->store->field($fid) : null;
+        $meta = $f && (int) $f['envelope_id'] === (int) $env['id'] ? EnvelopeService::attachment($f) : null;
+        $bytes = $meta ? $this->files->getBlob($env['uid'], EnvelopeService::attachmentBlob($fid)) : null;
+        if ($bytes === null || !hash_equals((string) $meta['sha256'], hash('sha256', $bytes))) {
+            return $this->notFound();
+        }
+        $r = new \OCP\AppFramework\Http\DataDownloadResponse($bytes, (string) $meta['name'], (string) $meta['mime']);
+        $r->addHeader('Cache-Control', 'private, no-store');
+        $r->addHeader('X-Content-Type-Options', 'nosniff');
+        return $r;
+    }
+
+    /** The sender (or an overseer) changes who signs for a recipient who hasn't signed yet. */
+    #[NoAdminRequired]
+    public function reassign(string $uid, int $rid): JSONResponse
+    {
+        $env = $this->managed($uid);
+        $r = $env ? $this->store->recipient($rid) : null;
+        if (!$env || !$r || (int) $r['envelope_id'] !== (int) $env['id']) {
+            return $this->fail(L::t('Not found'), Http::STATUS_NOT_FOUND);
+        }
+        $p = $this->request->getParams();
+        $to = trim((string) ($p['userId'] ?? '')) !== '' ? ['userId' => (string) $p['userId']] : [
+            'name' => (string) ($p['name'] ?? ''), 'email' => (string) ($p['email'] ?? ''),
+            'inPerson' => !empty($p['inPerson']), 'useCode' => !empty($p['useCode']), 'accessCode' => (string) ($p['accessCode'] ?? ''),
+        ];
+        try {
+            $this->envelopes->reassign($env, $r, $to, (string) ($p['reason'] ?? ''), $this->actor(), false);
+        } catch (\DomainException $e) {
+            return $this->fail($e->getMessage());
+        }
+        return new JSONResponse(['ok' => true]);
     }
 
     #[NoAdminRequired]

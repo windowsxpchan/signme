@@ -4,17 +4,19 @@
     <id>signme</id>
     <name>SignMe</name>
     <summary>Request and collect electronic signatures on PDFs in your Files</summary>
-    <description><![CDATA[SignMe adds electronic signatures to Nextcloud.
+    <description><![CDATA[SignMe adds electronic signatures to Nextcloud: a free, open-source, self-hosted way to get documents signed.
 
-* **Request signatures from Files**: choose *Request signatures* on any PDF, add colleagues or outside people, and place signature, initials, date, name, text and checkbox fields.
-* **Sign anywhere**: Nextcloud users sign from a notification; outside signers get a private email link and need no account.
-* **Signed copies land in Files**: the completed PDF, with a certificate of completion and a tamper-evident audit trail, is saved next to the original and to every signer's Files.
-* **Stay informed**: notifications, activity stream entries, emails, a Dashboard widget and unified search.
-* **Verify any copy**: check that a PDF is an unmodified completed document, from Files or a public verification page.
+* **Request signatures from Files**: choose *Request signatures* on any PDF, add colleagues or outside people, and place signature, initials, date, name, text, checkbox, dropdown, option and attachment fields, including fields that only appear on a condition.
+* **Sign anywhere**: Nextcloud users sign from a notification; outside signers get a private email link, optionally protected by an access code, and need no account. Hand your device over for in-person signing.
+* **Flexible flows**: signing order, templates with roles, automatic reminders, expiry dates, decline with a reason, and passing a request on to a colleague.
+* **Sealed and verifiable**: the completed PDF gets a certificate of completion, a tamper-evident audit trail and a certificate-based digital seal, with optional RFC 3161 trusted timestamps. Check any copy from Files or a public verification page.
+* **Password-protected PDFs**: open protected uploads and lock signed copies with AES-256.
+* **Integrations**: a REST API and signed webhooks for HR, CRM and other systems.
+* **Your brand, your language**: company name, logo and colour on signing pages and emails; 10 languages.
 * **Oversight**: administrators choose who may send and which groups can see every envelope the organisation sends.
 
-Signatures are simple electronic signatures (consent + audit trail), not certificate-based digital signatures.]]></description>
-    <version>1.5.0</version>
+Signers make simple electronic signatures (consent, signature mark and audit trail); the server's digital seal protects the finished document.]]></description>
+    <version>1.6.0</version>
     <licence>mit</licence>
     <author>SignMe contributors</author>
     <namespace>SignMe</namespace>

@@ -92,6 +92,18 @@ export const FIELD_TYPES = {
   name: { label: t('signme', 'Full name'), w: 160, h: 20 },
   text: { label: t('signme', 'Text'), w: 160, h: 20 },
   checkbox: { label: t('signme', 'Checkbox'), w: 16, h: 16 },
+  dropdown: { label: t('signme', 'Dropdown'), w: 150, h: 22 },
+  radio: { label: t('signme', 'Option button'), w: 16, h: 16 },
+  attachment: { label: t('signme', 'Attachment'), w: 150, h: 26 },
 };
+
+/** Uploads one file as multipart/form-data and returns the JSON reply. */
+export async function postForm(url, form) {
+  const res = await fetch(url, { method: 'POST', body: form, headers: { Accept: 'application/json', requesttoken: requestToken() }, credentials: 'same-origin' });
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* not JSON */ }
+  if (!res.ok || data.ok === false) throw new Error(data.error || t('signme', 'Something went wrong. Please try again.'));
+  return data;
+}
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

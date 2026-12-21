@@ -1,4 +1,4 @@
-import { renderDocument, placeBox, postJson, readConfig } from './pdfview.mjs';
+import { renderDocument, placeBox, postJson, postForm, readConfig } from './pdfview.mjs';
 
 const cfg = readConfig('signme-config');
 const $ = (s) => document.querySelector(s);
@@ -39,15 +39,40 @@ function sigPreview(sig) {
 }
 
 // --------------------------------------------------------------- fields
+const byKey = Object.fromEntries(cfg.fields.map((f) => [f.fkey, f]));
+const opt = (f) => f.options || {};
+const groupOf = (f) => cfg.fields.filter((x) => x.type === 'radio' && opt(x).group === opt(f).group);
+
+/** What a trigger field says now (mirrors EnvelopeService::triggerStates). */
+function stateOf(f) {
+  if (f.type === 'checkbox') return values[f.id] === true ? 'checked' : 'unchecked';
+  if (f.type === 'dropdown') return values[f.id] || '';
+  if (f.type === 'radio') { const p = groupOf(f).find((x) => values[x.id] === true); return p ? opt(p).value : ''; }
+  return '';
+}
+function visible(f) {
+  const c = opt(f).cond;
+  if (!c) return true;
+  const trig = byKey[c.field];
+  return !!trig && stateOf(trig) === c.equals;
+}
+
 function isDone(f) {
   const v = values[f.id];
+  if (!visible(f)) return true;
   if (f.type === 'checkbox') return !f.required || v === true;
+  if (f.type === 'radio') return !f.required || groupOf(f).some((x) => values[x.id] === true);
   if (f.type === 'date') return true;
   return v !== undefined && v !== null && String(typeof v === 'object' ? 'x' : v).trim() !== '';
 }
 
+function updateVisibility() {
+  for (const f of cfg.fields) widgets[f.id]?.classList.toggle('hidden-cond', !visible(f));
+}
+
 function updateProgress() {
-  const req = cfg.fields.filter((f) => f.required);
+  updateVisibility();
+  const req = cfg.fields.filter((f) => f.required && visible(f) && (f.type !== 'radio' || groupOf(f)[0] === f));
   const done = req.filter(isDone).length;
   $('#progress-text').textContent = req.length ? n('signme', '{done} of %n required field', '{done} of %n required fields', req.length, { done }, { escape: false }) : t('signme', 'No required fields');
   $('#progress-bar').style.width = (req.length ? (100 * done) / req.length : 100) + '%';
@@ -79,13 +104,73 @@ function buildWidget(f, p) {
   } else if (f.type === 'checkbox') {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
+    if (opt(f).label) cb.title = cb.ariaLabel = opt(f).label;
     cb.addEventListener('change', () => { values[f.id] = cb.checked; updateProgress(); });
     el.append(cb);
+  } else if (f.type === 'radio') {
+    const rb = document.createElement('input');
+    rb.type = 'radio';
+    rb.name = 'g-' + opt(f).group;
+    rb.title = rb.ariaLabel = opt(f).value;
+    rb.addEventListener('change', () => { for (const x of groupOf(f)) values[x.id] = x === f; updateProgress(); });
+    el.append(rb);
+  } else if (f.type === 'dropdown') {
+    const sel = document.createElement('select');
+    sel.style.fontSize = fontPx + 'px';
+    sel.ariaLabel = opt(f).label || t('signme', 'Choose');
+    sel.append(new Option(opt(f).label || t('signme', 'Choose…'), ''));
+    for (const c of opt(f).choices || []) sel.append(new Option(c, c));
+    sel.addEventListener('change', () => { values[f.id] = sel.value || null; updateProgress(); });
+    el.append(sel);
+  } else if (f.type === 'attachment') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'attach-btn';
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = 'application/pdf,image/png,image/jpeg';
+    file.hidden = true;
+    const show = (a) => {
+      btn.textContent = a ? '📎 ' + a.name : '📎 ' + (opt(f).label || t('signme', 'Attach a file'));
+      btn.title = a ? t('signme', 'Click to replace or remove') : t('signme', 'PDF, PNG or JPEG, up to 10 MB');
+    };
+    if (f.attachment) values[f.id] = f.attachment;
+    show(f.attachment);
+    btn.addEventListener('click', () => {
+      if (values[f.id] && confirm(t('signme', 'Remove "{name}"? Choose Cancel to replace it instead.', { name: values[f.id].name }, undefined, { escape: false }))) {
+        const fd = new FormData();
+        fd.append('field', f.id);
+        fd.append('remove', '1');
+        postForm(cfg.attachUrl, fd).then(() => { values[f.id] = null; show(null); updateProgress(); }).catch((e) => alert(e.message));
+        return;
+      }
+      file.click();
+    });
+    file.addEventListener('change', async () => {
+      const chosen = file.files[0];
+      file.value = '';
+      if (!chosen) return;
+      if (chosen.size > cfg.maxAttachment) return alert(t('signme', 'Attach a PDF, PNG or JPEG file of up to 10 MB.'));
+      const fd = new FormData();
+      fd.append('field', f.id);
+      fd.append('file', chosen);
+      btn.disabled = true;
+      btn.textContent = t('signme', 'Uploading…');
+      try {
+        const r = await postForm(cfg.attachUrl, fd);
+        values[f.id] = r.attachment;
+      } catch (e) { alert(e.message); }
+      btn.disabled = false;
+      show(values[f.id]);
+      updateProgress();
+    });
+    el.append(btn, file);
   } else {
     const input = document.createElement('input');
     input.maxLength = 500;
     input.placeholder = f.type === 'name' ? t('signme', 'Full name') : (f.required ? t('signme', 'Required') : t('signme', 'Optional'));
     input.style.fontSize = fontPx + 'px';
+    if (opt(f).label) { input.placeholder = opt(f).label; input.ariaLabel = opt(f).label; }
     if (f.type === 'name') { input.value = cfg.name; values[f.id] = cfg.name; }
     input.addEventListener('input', () => { values[f.id] = input.value; updateProgress(); });
     el.append(input);
@@ -222,8 +307,29 @@ $('#decline-ok').addEventListener('click', async () => {
   } catch (err) { alert(err.message); }
 });
 
+// Pass the request on to someone else.
+if ($('#reassign-open')) {
+  $('#reassign-open').addEventListener('click', () => { document.querySelector('details.menu').open = false; $('#reassign-modal').hidden = false; });
+  $('#reassign-cancel').addEventListener('click', () => ($('#reassign-modal').hidden = true));
+  $('#reassign-ok').addEventListener('click', async () => {
+    const btn = $('#reassign-ok');
+    btn.disabled = true;
+    try {
+      const r = await postJson(cfg.reassignUrl, { name: $('#reassign-name').value, email: $('#reassign-email').value, reason: $('#reassign-reason').value });
+      $('#reassign-modal').hidden = true;
+      document.querySelector('.signme-signing').innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'card center-card';
+      card.innerHTML = '<div class="icon">↪</div><h2></h2><p class="muted"></p>';
+      card.querySelector('h2').textContent = t('signme', 'Passed on');
+      card.querySelector('p').textContent = r.message;
+      document.querySelector('.signme-signing').append(card);
+    } catch (err) { alert(err.message); btn.disabled = false; }
+  });
+}
+
 $('#next-btn').addEventListener('click', () => {
-  const f = cfg.fields.find((x) => x.required && !isDone(x)) || cfg.fields.find((x) => !isDone(x));
+  const f = cfg.fields.find((x) => x.required && visible(x) && !isDone(x)) || cfg.fields.find((x) => visible(x) && !isDone(x));
   if (!f) { $('#finish-btn').focus(); return; }
   const el = widgets[f.id];
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -235,7 +341,10 @@ $('#next-btn').addEventListener('click', () => {
 
 $('#finish-btn').addEventListener('click', async () => {
   const fields = {};
-  for (const f of cfg.fields) fields[f.id] = f.type === 'date' ? true : (values[f.id] ?? null);
+  for (const f of cfg.fields) {
+    if (f.type === 'attachment') continue; // already uploaded
+    fields[f.id] = !visible(f) ? null : f.type === 'date' ? true : (values[f.id] ?? null);
+  }
   const btn = $('#finish-btn');
   btn.disabled = true;
   btn.textContent = t('signme', 'Finishing…');

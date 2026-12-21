@@ -20,6 +20,7 @@ class NotifyService
         private IURLGenerator $urls,
         private IUserManager $users,
         private LoggerInterface $logger,
+        private BrandingService $branding,
     ) {
     }
 
@@ -41,9 +42,13 @@ class NotifyService
         if ($link && $button) {
             $t->addBodyButton($button, $link);
         }
-        $t->addFooter();
+        $company = $this->branding->company();
+        $t->addFooter($company !== '' ? L::t('Sent by %s using SignMe for Nextcloud', [$company]) : '');
         $m = $this->mailer->createMessage();
         $m->setTo([$email => $name]);
+        if ($company !== '') {
+            $m->setFrom([\OCP\Util::getDefaultEmailAddress('noreply') => $company]);
+        }
         $m->useTemplate($t);
         $failed = $this->mailer->send($m);
         if ($failed) {

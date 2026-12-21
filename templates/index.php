@@ -17,6 +17,7 @@ $whoLabel = $_['view'] === 'inbox' ? $l->t('From') : $l->t('Recipients');
   <div class="page-head">
     <h2><?php p($l->t('Signatures')); ?></h2>
     <div class="row">
+      <?php if ($_['canSend']): ?><a class="btn" href="<?php p($u->linkToRoute('signme.integration.index')); ?>"><?php p($l->t('Integrations')); ?></a><?php endif; ?>
       <a class="btn" href="<?php p($u->linkToRoute('signme.verify.form')); ?>"><?php p($l->t('Verify a document')); ?></a>
       <?php if ($_['canSend']): ?><a class="btn primary" href="<?php p($u->linkToRoute('signme.page.newForm')); ?>"><?php p($l->t('+ Request signatures')); ?></a><?php endif; ?>
     </div>

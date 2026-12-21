@@ -65,6 +65,34 @@ class FileService
         }
     }
 
+    /** Any other file of an envelope, such as a signer's attachment, stored under its exact name. */
+    public function putBlob(string $uid, string $name, string $bytes): void
+    {
+        $f = $this->folder($uid, true);
+        if ($f->fileExists($name)) {
+            $f->getFile($name)->putContent($bytes);
+        } else {
+            $f->newFile($name, $bytes);
+        }
+    }
+
+    public function getBlob(string $uid, string $name): ?string
+    {
+        try {
+            return $this->folder($uid, false)->getFile($name)->getContent();
+        } catch (NotFoundException) {
+            return null;
+        }
+    }
+
+    public function deleteBlob(string $uid, string $name): void
+    {
+        try {
+            $this->folder($uid, false)->getFile($name)->delete();
+        } catch (NotFoundException) {
+        }
+    }
+
     public function delete(string $uid): void
     {
         try {

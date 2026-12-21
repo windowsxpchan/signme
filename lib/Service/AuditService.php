@@ -36,6 +36,10 @@ class AuditService
         'digital_seal_failed' => 'Digital seal not applied',
         'saved_to_files' => 'Signed PDF saved to Files',
         'transferred' => 'Envelope reassigned',
+        'reassigned' => 'Signer changed',
+        'in_person_ready' => 'Ready for in-person signing',
+        'access_code_ok' => 'Access code accepted',
+        'access_locked' => 'Locked after wrong access codes',
     ];
 
     public function __construct(private Store $store)
@@ -113,6 +117,10 @@ class AuditService
             'digital_seal_failed' => L::t('Digital seal not applied'),
             'saved_to_files' => L::t('Signed PDF saved to Files'),
             'transferred' => L::t('Envelope reassigned'),
+            'reassigned' => L::t('Signer changed'),
+            'in_person_ready' => L::t('Ready for in-person signing'),
+            'access_code_ok' => L::t('Access code accepted'),
+            'access_locked' => L::t('Locked after wrong access codes'),
             default => $event,
         };
     }

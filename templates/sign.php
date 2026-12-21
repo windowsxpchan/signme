@@ -7,7 +7,12 @@ $r = $_['r'];
 $public = !empty($_['public']);
 ?>
 <script type="application/json" id="signme-config"><?php print_unescaped(View::json($_['config'])); ?></script>
-<div id="app-content" class="signme signme-signing<?php p($public ? ' public' : ''); ?>">
+<div id="app-content" class="signme signme-signing<?php p($public ? ' public' : ''); ?>" style="<?php p(\OCA\SignMe\Service\View::brandStyle($_['brand'] ?? null)); ?>">
+<?php if ($public && empty($_['hosted'])) print_unescaped($this->inc('brand_head', ['brand' => $_['brand']])); ?>
+<?php if (!empty($_['hosted'])): ?>
+  <div class="host-banner"><span>📱 <?php p($l->t('In-person signing: hand this device to %s. They review and sign here, then hand it back.', [$r['name']])); ?></span>
+  <a class="btn sm" href="<?php p($_['urls']->linkToRoute('signme.page.show', ['uid' => $env['uid']])); ?>"><?php p($l->t('Back to the envelope')); ?></a></div>
+<?php endif; ?>
 <div class="sign-bar">
   <div class="sign-info">
     <b><?php p($env['title']); ?></b>
@@ -21,6 +26,7 @@ $public = !empty($_['public']);
       <summary class="btn" title="<?php p($l->t('More')); ?>">⋯</summary>
       <div class="menu-list">
         <a href="<?php p($_['config']['pdfUrl'] . '?download=1'); ?>"><?php p($l->t('Download PDF')); ?></a>
+        <?php if (!empty($_['canReassign'])): ?><button type="button" id="reassign-open"><?php p($l->t('Pass to someone else')); ?></button><?php endif; ?>
         <button type="button" id="decline-open"><?php p($l->t('Decline to sign')); ?></button>
       </div>
     </details>
@@ -80,4 +86,20 @@ $public = !empty($_['public']);
     </div>
   </div>
 </div>
+
+<?php if (!empty($_['canReassign'])): ?>
+<div class="modal" id="reassign-modal" hidden>
+  <div class="modal-card">
+    <h2><?php p($l->t('Pass to someone else')); ?></h2>
+    <p class="muted"><?php p($l->t('If someone else should sign this, for example a colleague who has authority, enter their details. They get their own link, and %s is told.', [$owner['name']])); ?></p>
+    <label><?php p($l->t('Name')); ?> <input id="reassign-name" maxlength="120" autocomplete="off"></label>
+    <label><?php p($l->t('Email')); ?> <input id="reassign-email" type="email" maxlength="254" autocomplete="off"></label>
+    <label><?php p($l->t('Why are you passing it on?')); ?> <textarea id="reassign-reason" rows="3" maxlength="1000"></textarea></label>
+    <div class="row end">
+      <button type="button" class="btn" id="reassign-cancel"><?php p($l->t('Back')); ?></button>
+      <button type="button" class="btn primary" id="reassign-ok"><?php p($l->t('Pass it on')); ?></button>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 </div>

@@ -112,7 +112,7 @@ class TemplateService
             $role = trim((string) ($in['role'] ?? $r['role'] ?? ''));
             if ($role === '') $role = 'Signer ' . ($i + 1);
             if (mb_strlen($role) > 120) throw new \DomainException(L::t('Role names can be up to 120 characters.'));
-            $entry = ['role' => $role, 'order' => (int) $r['routing_order']];
+            $entry = ['role' => $role, 'order' => (int) $r['routing_order']] + (!empty($r['in_person']) ? ['inPerson' => true] : []);
             if (!empty($in['keep'])) {
                 if (!empty($r['user_id'])) {
                     $entry['userId'] = $r['user_id'];
@@ -129,7 +129,8 @@ class TemplateService
         $fields = [];
         foreach ($this->store->fields((int) $env['id']) as $f) {
             $fields[] = ['r' => $index[(int) $f['recipient_id']] ?? 0, 'type' => $f['type'], 'page' => (int) $f['page'],
-                'x' => (float) $f['x'], 'y' => (float) $f['y'], 'w' => (float) $f['w'], 'h' => (float) $f['h'], 'required' => (bool) $f['required']];
+                'x' => (float) $f['x'], 'y' => (float) $f['y'], 'w' => (float) $f['w'], 'h' => (float) $f['h'], 'required' => (bool) $f['required'],
+                'fkey' => $f['fkey'] ?? null, 'options' => EnvelopeService::options($f) ?: null];
         }
         $pdf = $this->files->get($env['uid'], 'original');
         if ($pdf === null) throw new \DomainException(L::t('The draft\'s PDF is missing.'));
@@ -138,6 +139,7 @@ class TemplateService
             'title' => $env['title'],
             'message' => (string) $env['message'],
             'sequential' => (int) $env['sequential'],
+            'allow_reassign' => (int) ($env['allow_reassign'] ?? 1),
             'remind_days' => (int) $env['remind_days'],
             'expire_days' => (int) $env['expire_days'],
             'protect' => !empty($env['output_password']) ? 1 : 0,
@@ -184,6 +186,7 @@ class TemplateService
                 'message' => (string) $t['message'],
                 'status' => 'draft',
                 'sequential' => (int) $t['sequential'],
+                'allow_reassign' => (int) ($t['allow_reassign'] ?? 1),
                 'remind_days' => (int) $t['remind_days'],
                 'expire_days' => (int) $t['expire_days'],
                 'original_name' => $t['original_name'],
@@ -194,7 +197,7 @@ class TemplateService
             ]);
             $ids = [];
             foreach ($this->roles($t) as $i => $r) {
-                $row = ['envelope_id' => $envId, 'status' => 'created', 'role' => mb_substr((string) $r['role'], 0, 120),
+                $row = ['envelope_id' => $envId, 'status' => 'created', 'role' => mb_substr((string) $r['role'], 0, 120), 'in_person' => !empty($r['inPerson']) ? 1 : 0,
                     'routing_order' => max(1, min(99, (int) ($r['order'] ?? $i + 1))), 'user_id' => null, 'name' => '', 'email' => ''];
                 if (!empty($r['userId'])) {
                     $u = $this->users->get((string) $r['userId']);
@@ -211,6 +214,7 @@ class TemplateService
                 $this->store->insert(Store::F, [
                     'envelope_id' => $envId, 'recipient_id' => $ids[$f['r']], 'type' => (string) $f['type'], 'page' => (int) $f['page'],
                     'x' => (string) $f['x'], 'y' => (string) $f['y'], 'w' => (string) $f['w'], 'h' => (string) $f['h'], 'required' => !empty($f['required']) ? 1 : 0,
+                    'fkey' => isset($f['fkey']) ? (string) $f['fkey'] : null, 'options' => !empty($f['options']) ? json_encode($f['options'], JSON_UNESCAPED_UNICODE) : null,
                 ]);
             }
             $db->commit();

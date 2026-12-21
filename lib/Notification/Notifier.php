@@ -68,6 +68,33 @@ class Notifier implements INotifier
                 $n->addParsedAction($action);
                 return $n;
 
+            case 'host_turn':
+                $r = $this->store->recipient((int) $n->getObjectId());
+                $env = $r ? $this->store->envelope((int) $r['envelope_id']) : null;
+                if (!$r || !$env || $env['status'] !== 'sent' || !in_array($r['status'], ['sent', 'viewed'], true) || empty($r['in_person'])) {
+                    throw new AlreadyProcessedException();
+                }
+                $name = (string) $r['name'];
+                $text = $l->t('It\'s {name}\'s turn to sign {document} in person');
+                $n->setRichSubject($text, ['document' => $doc, 'name' => ['type' => 'highlight', 'id' => 'name', 'name' => $name]]);
+                $n->setParsedSubject(str_replace(['{document}', '{name}'], [$title, $name], $text));
+                $link = $this->urls->linkToRouteAbsolute('signme.sign.hostPage', ['uid' => $env['uid'], 'rid' => (int) $r['id']]);
+                $n->setLink($link);
+                $action = $n->createAction();
+                $action->setLabel('host')->setParsedLabel($l->t('Start in-person signing'))->setLink($link, 'WEB')->setPrimary(true);
+                $n->addParsedAction($action);
+                return $n;
+
+            case 'reassigned':
+                $name = (string) ($p['name'] ?? '');
+                $to = (string) ($p['to'] ?? '');
+                $text = $l->t('{name} passed {document} on to {to}');
+                $n->setRichSubject($text, ['document' => $doc, 'name' => ['type' => 'highlight', 'id' => 'name', 'name' => $name], 'to' => ['type' => 'highlight', 'id' => 'to', 'name' => $to]]);
+                $n->setParsedSubject(str_replace(['{document}', '{name}', '{to}'], [$title, $name, $to], $text));
+                $n->setLink($this->urls->linkToRouteAbsolute('signme.page.show', ['uid' => (string) ($p['uid'] ?? $n->getObjectId())]));
+                return $n;
+
+            case 'access_locked':
             case 'completed':
             case 'declined':
             case 'voided':
@@ -77,6 +104,7 @@ class Notifier implements INotifier
                     'declined' => $l->t('{name} declined to sign {document}'),
                     'voided' => $l->t('{document} was voided by the sender'),
                     'expired' => $l->t('{document} expired before everyone signed'),
+                    'access_locked' => $l->t('{name} entered too many wrong access codes for {document}'),
                 };
                 $name = (string) ($p['name'] ?? '');
                 $n->setRichSubject($text, ['document' => $doc] + ($name !== '' ? ['name' => ['type' => 'highlight', 'id' => 'name', 'name' => $name]] : []));

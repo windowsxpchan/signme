@@ -11,15 +11,18 @@ $states = [
     'declined' => ['⛔', $l->t('Declined'), $l->t('Signing of "%s" was declined, so the envelope was cancelled.', [$title])],
     'voided' => ['⛔', $l->t('Voided'), $l->t('%1$s has voided "%2$s". No further action is needed.', [$owner['name'], $title])],
     'expired' => ['⌛', $l->t('Expired'), $l->t('The request to sign "%1$s" has expired. If you still need to sign it, ask %2$s to send it again.', [$title, $owner['name']])],
+    'hosted' => ['✅', $l->t('Thank you!'), $l->t('%s has signed. Please hand the device back to the sender.', [$_['r']['name'] ?? ''])],
     'waiting' => ['⏳', $l->t('Not your turn yet'), $l->t('This document is signed in order. You will be notified when it is your turn to sign "%s".', [$title])],
 ];
 [$icon, $title, $text] = $states[$_['state']] ?? $states['waiting'];
 ?>
-<div id="app-content" class="signme<?php p($public ? ' public signme-public' : ''); ?>">
+<div id="app-content" class="signme<?php p($public ? ' public signme-public' : ''); ?>" style="<?php p($public ? \OCA\SignMe\Service\View::brandStyle($_['brand'] ?? null) : ''); ?>">
+  <?php if ($public && $_['state'] !== 'hosted') print_unescaped($this->inc('brand_head', ['brand' => $_['brand'] ?? null])); ?>
   <div class="card center-card">
     <div class="icon"><?php p($icon); ?></div>
     <h2><?php p($title); ?></h2>
     <p class="muted"><?php p($text); ?></p>
+    <?php if ($_['state'] === 'hosted' && $_['showUrl']): ?><p><a class="btn" href="<?php p($_['showUrl']); ?>"><?php p($l->t('Back to the envelope')); ?></a></p><?php endif; ?>
     <?php if (!$public && $_['showUrl']): ?><p><a class="btn" href="<?php p($_['showUrl']); ?>"><?php p($l->t('View envelope')); ?></a></p><?php endif; ?>
   </div>
 </div>

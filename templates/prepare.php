@@ -15,6 +15,7 @@ use OCA\SignMe\Service\View;
       <div class="side-head"><h3><?php p($l->t('Recipients')); ?></h3>
         <span class="row"><button type="button" class="btn sm" id="add-me"><?php p($l->t('+ Me')); ?></button><button type="button" class="btn sm" id="add-recipient"><?php p($l->t('+ Add')); ?></button></span></div>
       <label class="check"><input type="checkbox" id="sequential"> <?php p($l->t('Sign in order')); ?></label>
+      <label class="check"><input type="checkbox" id="allow-reassign"> <?php p($l->t('Let signers pass their request to someone else')); ?></label>
       <div id="recipients"></div>
     </div>
 
@@ -28,11 +29,26 @@ use OCA\SignMe\Service\View;
         <button type="button" data-type="name"><i>👤</i><?php p($l->t('Full name')); ?></button>
         <button type="button" data-type="text"><i>T</i><?php p($l->t('Text')); ?></button>
         <button type="button" data-type="checkbox"><i>☑</i><?php p($l->t('Checkbox')); ?></button>
+        <button type="button" data-type="dropdown"><i>▾</i><?php p($l->t('Dropdown')); ?></button>
+        <button type="button" data-type="radio"><i>◉</i><?php p($l->t('Option button')); ?></button>
+        <button type="button" data-type="attachment"><i>📎</i><?php p($l->t('Attachment')); ?></button>
       </div>
       <div id="field-props" class="props" hidden>
         <h4><?php p($l->t('Selected field')); ?></h4>
         <label class="small-label"><?php p($l->t('Recipient')); ?><select id="prop-recipient"></select></label>
         <label class="check"><input type="checkbox" id="prop-required"> <?php p($l->t('Required')); ?></label>
+        <label class="small-label" id="prop-label-box"><?php p($l->t('Label shown to the signer')); ?><input id="prop-label" maxlength="100"></label>
+        <label class="small-label opt-list" id="prop-choices-box"><?php p($l->t('Choices, one per line')); ?><textarea id="prop-choices" maxlength="5000"></textarea></label>
+        <div id="prop-radio-box">
+          <label class="small-label"><?php p($l->t('Group')); ?><input id="prop-group" maxlength="40" list="prop-groups"></label>
+          <datalist id="prop-groups"></datalist>
+          <label class="small-label"><?php p($l->t('Value of this option')); ?><input id="prop-value" maxlength="100"></label>
+          <p class="muted small"><?php p($l->t('Option buttons with the same group work together: the signer picks one.')); ?></p>
+        </div>
+        <div id="prop-cond-box">
+          <label class="small-label"><?php p($l->t('Show only when')); ?><select id="prop-cond-field"></select></label>
+          <label class="small-label" id="prop-cond-eq-box"><?php p($l->t('is')); ?><select id="prop-cond-eq"></select></label>
+        </div>
         <button type="button" class="btn sm danger" id="prop-delete"><?php p($l->t('Delete field')); ?></button>
       </div>
     </div>

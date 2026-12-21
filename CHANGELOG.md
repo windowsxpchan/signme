@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 – 2026-12-21
+
+- **Access codes.** Senders can protect an outside signer's link with a code they share separately. Wrong codes are throttled; after 10 the link locks, the sender is emailed, and choosing *Change* with a new code unlocks it.
+- **More field types.** Dropdowns, option-button groups and file attachments (PDF, PNG or JPEG up to 10 MB), alongside the existing types. Attachments are listed with their SHA-256 on the certificate of completion and can be downloaded from the envelope page.
+- **Conditional fields.** A field can be shown only when a checkbox is ticked or not, an option is picked, or a dropdown has a value.
+- **Decline with a reason, and pass it on.** Signers can pass their request to someone else with a reason, which the sender can turn off per envelope. Senders can change any signer who hasn't signed yet, for example to set a new access code. Everything is recorded in the audit trail.
+- **In-person signing.** Mark a recipient as signing in person, then choose *Start in-person signing* to hand your device over. The audit trail records who hosted it.
+- **REST API and webhooks.** A new *Integrations* page. The OCS API lists, creates (from a PDF or a template), sends, reminds, voids and downloads envelopes and their audit trail, using a Nextcloud app password. Webhooks deliver signed JSON for envelope events and are retried twice.
+- **Branding.** Admins set a company name, logo and accent colour for signing pages, emails and the certificate of completion.
+- Translations for all new text in the 9 languages, a review of the existing consent wording, and an invitation for native speakers to review.
+- Fixes: reminders are no longer sent to a locked link, and keeping the same signer with a new access code sends a fresh invitation instead of a "no longer needed" email.
+- A database migration adds the new recipient and field columns and the webhooks table. Run `occ upgrade` after updating.
+
 ## 1.5.0 – 2026-12-20
 
 - **Translations.** SignMe is now fully translatable and ships in German, French, Spanish, Dutch, Italian, Brazilian Portuguese, Polish, Japanese and Simplified Chinese, alongside English.

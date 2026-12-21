@@ -87,3 +87,47 @@ tsa.addEventListener('submit', async (e) => {
     sealMsg.textContent = err.message;
   }
 });
+
+// Branding
+const brand = document.getElementById('signme-brand');
+if (brand) {
+  const msg = document.getElementById('signme-brand-msg');
+  const logo = document.getElementById('signme-brand-logo');
+  const removeBtn = document.getElementById('signme-brand-logo-remove');
+  const showLogo = (r) => {
+    logo.hidden = !r.logoUrl;
+    if (r.logoUrl) logo.src = r.logoUrl;
+    removeBtn.hidden = !r.logoUrl;
+  };
+  const send = async (url, body, isForm) => {
+    msg.textContent = t('signme', 'Saving…');
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        body: isForm ? body : JSON.stringify(body),
+        headers: Object.assign({ Accept: 'application/json', requesttoken: requestToken() }, isForm ? {} : { 'Content-Type': 'application/json' }),
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || t('signme', 'Something went wrong. Please try again.'));
+      msg.textContent = t('signme', 'Saved');
+      return data;
+    } catch (err) {
+      msg.textContent = err.message;
+      return null;
+    }
+  };
+  document.getElementById('signme-brand-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    send(brand.dataset.url, { company: document.getElementById('signme-brand-name').value, color: document.getElementById('signme-brand-color').value });
+  });
+  document.getElementById('signme-brand-logo-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await send(brand.dataset.logoUrl, new FormData(e.target), true);
+    if (r) { showLogo(r); e.target.reset(); }
+  });
+  removeBtn.addEventListener('click', async () => {
+    const r = await send(brand.dataset.logoDeleteUrl, {});
+    if (r) showLogo(r);
+  });
+}

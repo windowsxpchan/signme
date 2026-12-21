@@ -27,6 +27,7 @@ class UserDeleted implements IEventListener
             return;
         }
         $uid = $event->getUser()->getUID();
+        $this->store->deleteWebhooksOf($uid);
         foreach ($this->store->templatesOwnedBy($uid) as $t) {
             try {
                 $this->templates->delete($t);

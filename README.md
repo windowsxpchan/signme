@@ -44,14 +44,20 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 | 🔏 Digital seal | **Certificate-based PDF signature, your own certificate or a generated one** | Vendor's certificate |
 | 🔑 Password-protected PDFs | **Open protected PDFs, lock signed copies with AES-256** | Varies by plan |
 | ⏰ Reminders and expiry | **Automatic reminders and expiry dates, included** | Varies by plan |
+| 🔌 API and webhooks | **REST API and signed webhooks, included** | Higher-priced plans |
+| 🎨 Branding | **Your logo, colour and company name, included** | Higher-priced plans |
 
 ## 🚀 Features
 
 - **📂 Request signatures straight from Files.** Every PDF gets *Request signatures* and *Verify signature* in its actions menu.
-- **🎯 Click-to-place fields.** Signature, initials, date signed, full name, text and checkbox fields, colour-coded per signer.
+- **🎯 Click-to-place fields.** Signature, initials, date signed, full name, text, checkbox, dropdown, option-button groups and file attachments (for example "upload your ID"), colour-coded per signer.
+- **🔀 Conditional fields.** Show a field only when a box is ticked, an option is picked or a dropdown has a certain value.
 - **👥 Sign with colleagues or anyone.** Pick Nextcloud users (search follows your sharing settings) or invite outside people by email. They need no account.
 - **📋 Templates.** Save a document you send often, with its fields, signing order, settings and roles like *Tenant* or *Landlord*. Use it in one click and just choose who signs. Share templates with Nextcloud groups so the whole team sends the same contract.
 - **🔢 Any order or signing in order.** Each signer is notified when it's their turn.
+- **🔐 Access codes.** Protect an outside signer's link with a code you give them separately, for example by phone. After 10 wrong codes the link locks and you're told; set a new code to unlock it.
+- **🖊️ In-person signing.** Hand your tablet or laptop to someone in the office: they review and sign on your device, and the audit trail records that you hosted it.
+- **↪️ Decline with a reason, or pass it on.** Signers can decline with a reason, or pass the request to the right colleague with a reason (you can turn this off). Senders can change any signer who hasn't signed yet.
 - **⏰ Automatic reminders and expiry.** Remind whoever hasn't signed every day, every few days or every week, and let requests expire after 7 to 90 days. Admins set the defaults; senders can change them for each envelope.
 - **✍️ Draw or type a signature.** Works with a mouse, trackpad, touch screen or stylus.
 - **📄 Signed copies land in Files.** The finished PDF is saved next to the original and in each signer's *Signed documents* folder. Outside signers get a download link by email.
@@ -63,6 +69,8 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **✅ Verify any copy.** Check that a PDF is an unmodified completed document, from Files or from a public verification page.
 - **🔔 Fully integrated.** Notifications, activity stream, emails, a Dashboard widget and unified search.
 - **🌍 10 languages.** English, German, French, Spanish, Dutch, Italian, Brazilian Portuguese, Polish, Japanese and Simplified Chinese. Everyone sees SignMe in their own Nextcloud language, emails go out in each recipient's language, and outside signers get the sender's.
+- **🔌 REST API and webhooks.** Create, send, remind, void and download envelopes from other systems with a Nextcloud app password, and get a signed POST to your address when envelopes are sent, signed, passed on, completed, declined, voided or expire. See *Signatures → Integrations*.
+- **🎨 Branding.** Put your company name, logo and accent colour on signing pages, emails and the certificate of completion.
 - **🛡️ Admin controls.** Choose which groups may send, which groups oversee every envelope, and whether outside signers are allowed.
 - **🪶 Zero dependencies.** Pure PHP with its own PDF engine. No Composer packages and no external services. PDF.js is bundled for viewing.
 
@@ -132,6 +140,10 @@ The originals and signed PDFs that SignMe relies on are kept in the app's own st
 - Trusted timestamps (optional, RFC 3161) are embedded in the seal as a signature timestamp. SignMe sends the timestamp service only the SHA-256 of the seal's signature value. If the service is unreachable, the document is still sealed and the audit trail says why.
 - The password of a protected upload is used once to make an unlocked working copy and is never stored. The audit trail records the fingerprints of both files.
 - A password chosen to protect the signed PDF is stored encrypted with your Nextcloud's secret until the envelope is finished, and never sent back to a browser. Nobody holds the PDF's owner password, so the "no changes" restriction can't be lifted with it.
+- Access codes are stored as password hashes. Wrong codes are throttled, and the link locks after 10 failures until the sender sets a new code.
+- Webhook secrets are stored encrypted and shown only once. Each delivery carries an `X-SignMe-Signature: sha256=…` HMAC of the raw body, so your receiver can check it came from your Nextcloud.
+- Signer attachments are limited to PDF, PNG and JPEG up to 10 MB, checked by their content, kept in the app's storage, listed with their SHA-256 on the certificate of completion, and only downloadable by people who can see the envelope.
+- Logos must be PNG or JPEG (no SVG), up to 512 KB.
 - All pages run under Nextcloud's strict content security policy. Nothing is loaded from other sites.
 
 Found a security issue? Please open a private [security advisory](https://github.com/windowsxpchan/signme/security/advisories/new) rather than a public issue.
@@ -159,6 +171,12 @@ No. They get a private link by email, sign in the browser, and receive a downloa
 </details>
 
 <details>
+<summary><b>Can I connect it to other systems?</b></summary>
+
+Yes. Open <i>Signatures → Integrations</i> for the REST API and webhooks. API calls use a Nextcloud app password and run with your own permissions. For example, an HR system can start an envelope from a template and hear back through a webhook when it's completed, then download the signed PDF.
+</details>
+
+<details>
 <summary><b>Can I use it on mobile?</b></summary>
 
 Yes. The signing page works on phones and tablets, and you can draw your signature with a finger.
@@ -172,6 +190,10 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 - [x] Password-protected PDFs: open protected uploads, protect signed copies (1.1.0)
 - [x] Scheduled reminders and expiry dates (1.2.0)
 - [x] Translations: 9 languages besides English (1.5.0)
+- [x] Access codes, more field types, conditional fields, attachments, decline and pass on, in-person signing, REST API and webhooks, branding (1.6.0)
+- [ ] Bulk send: one document to many people, each with their own copy
+- [ ] Reports and CSV export
+- [ ] Nextcloud App Store listing
 
 ## 🤝 Contributing
 
@@ -186,6 +208,8 @@ Translations live in `l10n/<language>.json`. To add or update one:
 3. Run `php tests/l10n.php`. It reports missing or unused strings, placeholder mistakes and wrong plural counts, and writes the matching `l10n/<code>.js` file.
 
 The certificate of completion and the audit trail entries stay in English on purpose: they are part of the signed record, and the PDF's built-in fonts can't show every script.
+
+**Native speakers wanted.** The current translations were written without native-speaker review. If you speak one of these languages, corrections are very welcome, especially to the electronic-signature consent text and the emails. Please open a pull request or an issue.
 
 ## 📄 License
 

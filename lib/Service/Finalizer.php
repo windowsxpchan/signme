@@ -18,7 +18,7 @@ class Finalizer
 {
     private const APP = "SignMe";
 
-    public function __construct(private Store $store, private FileService $files, private AuditService $audit, private IURLGenerator $urls, private SealService $seal, private LoggerInterface $logger, private ICrypto $crypto)
+    public function __construct(private Store $store, private FileService $files, private AuditService $audit, private IURLGenerator $urls, private SealService $seal, private LoggerInterface $logger, private ICrypto $crypto, private BrandingService $branding)
     {
     }
 
@@ -110,7 +110,16 @@ class Finalizer
                 }
                 break;
             case 'checkbox':
+            case 'radio':
                 if ($f['value'] === '1') $c->checkmark($x, $y, $w, $h);
+                break;
+            case 'attachment':
+                $a = EnvelopeService::attachment($f);
+                if ($a) {
+                    $text = 'Attached: ' . $a['name'];
+                    $size = PdfCanvas::fitSize('Helvetica', $text, $w - 2, $h, 9, 5);
+                    $c->text('Helvetica', $size, $x + 1, $y + ($h - $size * 0.72) / 2, $text, self::GREY);
+                }
                 break;
             default: // date, name, text
                 $text = (string) $f['value'];
@@ -132,11 +141,12 @@ class Finalizer
         $c = null;
         $pageNo = 0;
 
-        $newPage = function () use ($st, &$c, &$y, &$pageNo, $env, $L, $R) {
+        $company = mb_substr($this->branding->company(), 0, 40);
+        $newPage = function () use ($st, &$c, &$y, &$pageNo, $env, $L, $R, $company) {
             $c = $st->appendPage(612, 792);
             $pageNo++;
             $c->rect(0, 752, 612, 40, self::ACCENT);
-            $c->text('Helvetica-Bold', 14, $L, 766, 'Certificate of Completion', [1, 1, 1]);
+            $c->text('Helvetica-Bold', 14, $L, 766, 'Certificate of Completion' . ($company !== '' ? '  ·  ' . $company : ''), [1, 1, 1]);
             $c->text('Helvetica', 9, $R - PdfCanvas::textWidth('Helvetica', 9, self::APP), 767, self::APP, [1, 1, 1]);
             $foot = 'Envelope ' . $env['uid'] . '  ·  Certificate page ' . $pageNo;
             $c->text('Helvetica', 7.5, $L, 28, $foot, self::GREY);
@@ -176,6 +186,10 @@ class Finalizer
         $kv('Signing order', $env['sequential'] ? 'Sequential' : 'Any order');
         $kv('Original SHA-256', $env['original_sha256'], 'Courier');
 
+        $recipsById = [];
+        foreach ($recips as $r) {
+            $recipsById[(int) $r['id']] = $r['name'];
+        }
         $heading('Signers');
         foreach ($recips as $i => $r) {
             $sig = null;
@@ -189,7 +203,8 @@ class Finalizer
             $top = $y + 10;
             $c->rect($L, $top - 108, $W, 108, [0.975, 0.98, 0.985], [0.86, 0.88, 0.9], 0.5);
             $c->text('Helvetica-Bold', 10, $L + 10, $y - 4, ($i + 1) . '. ' . $r['name']);
-            $c->text('Helvetica', 9, $L + 10, $y - 17, trim(($r['email'] ?? '') . (!empty($r['user_id']) ? '  ·  Nextcloud user ' . $r['user_id'] : '')), self::GREY);
+            $c->text('Helvetica', 9, $L + 10, $y - 17, trim(($r['email'] ?? '') . (!empty($r['user_id']) ? '  ·  Nextcloud user ' . $r['user_id'] : '')
+                . (!empty($r['in_person']) ? '  ·  Signed in person' : '') . (!empty($r['access_code']) ? '  ·  Access code verified' : '')), self::GREY);
             $rows = [
                 ['Viewed', Util::fmtTime($r['viewed_at'])],
                 ['Consented', Util::fmtTime($r['consent_at'])],
@@ -220,6 +235,20 @@ class Finalizer
                 $c->text('Helvetica', 6, $sx + 4, $top - 94, 'Typed signature', self::GREY);
             }
             $y = $top - 120;
+        }
+
+        $files = [];
+        foreach ($fields as $f) {
+            $a = EnvelopeService::attachment($f);
+            if ($a) {
+                $files[] = [$recipsById[(int) $f['recipient_id']] ?? '', $a];
+            }
+        }
+        if ($files) {
+            $heading('Attachments');
+            foreach ($files as [$who, $a]) {
+                $kv($who, $a['name'] . ' (' . $a['size'] . ' bytes, ' . $a['mime'] . ')  SHA-256 ' . $a['sha256']);
+            }
         }
 
         $heading('Audit trail');

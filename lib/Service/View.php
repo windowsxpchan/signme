@@ -51,4 +51,11 @@ final class View
     {
         return L::time($t);
     }
+
+    /** Inline CSS variables for the organisation colour on pages signers see (empty when none is set). */
+    public static function brandStyle(?array $brand): string
+    {
+        $c = (string) ($brand['color'] ?? '');
+        return preg_match('/^#[0-9a-f]{6}$/', $c) ? "--sm-brand: $c; --sm-brand-text: {$brand['textColor']}; --signme-accent: $c; --color-primary-element: $c; --color-primary-element-hover: $c; --color-primary-element-text: {$brand['textColor']}" : '';
+    }
 }

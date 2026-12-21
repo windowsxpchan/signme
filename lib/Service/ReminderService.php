@@ -37,7 +37,7 @@ class ReminderService
                     continue;
                 }
                 foreach ($this->envelopes->recipients((int) $env['id']) as $r) {
-                    if ((int) $r['reminders_sent'] >= self::MAX_REMINDERS || !$this->envelopes->isActive($env, $r)) {
+                    if ((int) $r['reminders_sent'] >= self::MAX_REMINDERS || !empty($r['in_person']) || !$this->envelopes->isActive($env, $r)) {
                         continue;
                     }
                     $last = strtotime((string) $r['sent_at']);

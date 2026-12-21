@@ -7,8 +7,9 @@ let seq = 0;
 const newKey = (p) => p + Date.now().toString(36) + (++seq);
 
 const state = {
-  recipients: cfg.recipients.map((r) => ({ key: 'r' + r.id, userId: r.userId || null, name: r.name, email: r.email, order: r.order, role: r.role || '' })),
-  fields: cfg.fields.map((f) => ({ ...f, key: 'f' + f.id, recipientKey: 'r' + f.recipientId })),
+  recipients: cfg.recipients.map((r) => ({ key: 'r' + r.id, userId: r.userId || null, name: r.name, email: r.email, order: r.order, role: r.role || '',
+    inPerson: !!r.inPerson, useCode: !!r.hasCode, hasCode: !!r.hasCode, accessCode: '' })),
+  fields: cfg.fields.map((f) => ({ ...f, key: 'f' + f.id, recipientKey: 'r' + f.recipientId, fkey: f.fkey || newKey('k'), options: Array.isArray(f.options) ? {} : (f.options || {}) })),
   sequential: cfg.sequential,
   active: null,
   placing: null,
@@ -73,7 +74,7 @@ function renderRecipients() {
     if (r.userId) {
       row.innerHTML = `<span class="swatch"></span>
         <div class="who">${r.role ? `<span class="rrole-label">${esc(r.role)}</span>` : ''}<b>${esc(r.name)}<span class="chip">Nextcloud</span></b><span>${esc(r.userId)}${r.email ? ' · ' + esc(r.email) : ' · notified in Nextcloud'}</span>
-          <input class="rrole" placeholder="Role (optional), e.g. Tenant" maxlength="120"></div>
+          <input class="rrole" placeholder="${esc(t('signme', 'Role (optional), e.g. Tenant'))}" maxlength="120"></div>
         ${order}${del}`;
     } else {
       row.innerHTML = `<span class="swatch" title="${t('signme', 'Fields you place go to this recipient')}"></span>
@@ -81,15 +82,33 @@ function renderRecipients() {
           ${r.role ? `<span class="rrole-label">${esc(r.role)}</span>` : ''}
           <input class="rname" placeholder="${r.role ? t('signme', 'Who signs as {role}?', { role: r.role }) + ' ' : ''}${cfg.allowExternal ? t('signme', 'Search users or type a name') : t('signme', 'Search Nextcloud users')}" maxlength="120" autocomplete="off">
           <input class="remail" type="email" placeholder="email@example.com" maxlength="200" ${cfg.allowExternal ? '' : 'hidden'}>
-          <input class="rrole" placeholder="Role (optional), e.g. Tenant" maxlength="120">
+          <input class="rrole" placeholder="${esc(t('signme', 'Role (optional), e.g. Tenant'))}" maxlength="120">
+          <div class="rextra" ${cfg.allowExternal ? '' : 'hidden'}>
+            <label class="check small"><input type="checkbox" class="rinperson"> ${esc(t('signme', 'Signs in person on my device'))}</label>
+            <label class="check small"><input type="checkbox" class="rusecode"> ${esc(t('signme', 'Require an access code'))}</label>
+            <input class="rcode" type="text" maxlength="64" autocomplete="off" hidden>
+          </div>
         </div>${order}${del}<div class="suggest" hidden></div>`;
       const name = row.querySelector('.rname');
       const email = row.querySelector('.remail');
+      const inp = row.querySelector('.rinperson');
+      const use = row.querySelector('.rusecode');
+      const code = row.querySelector('.rcode');
       name.value = r.name;
       email.value = r.email;
+      inp.checked = r.inPerson;
+      use.checked = r.useCode && !r.inPerson;
+      use.disabled = r.inPerson;
+      code.hidden = !use.checked;
+      code.value = r.accessCode;
+      code.placeholder = r.hasCode ? t('signme', 'Code set (type to change)') : t('signme', 'Access code (4 to 64 characters)');
+      email.placeholder = r.inPerson ? t('signme', 'Email (optional, for their copy)') : 'email@example.com';
       name.addEventListener('input', () => { r.name = name.value; markDirty(); refreshFieldLabels(); renderPropsRecipients(); suggest(row, r, name); });
       name.addEventListener('blur', () => setTimeout(() => (row.querySelector('.suggest').hidden = true), 150));
       email.addEventListener('input', () => { r.email = email.value; markDirty(); });
+      inp.addEventListener('change', () => { r.inPerson = inp.checked; if (r.inPerson) r.useCode = false; markDirty(); renderRecipients(); });
+      use.addEventListener('change', () => { r.useCode = use.checked; code.hidden = !use.checked; markDirty(); if (use.checked && !r.hasCode) code.focus(); });
+      code.addEventListener('input', () => { r.accessCode = code.value; markDirty(); });
     }
     const roleIn = row.querySelector('.rrole');
     roleIn.value = r.role;
@@ -153,6 +172,8 @@ $('#add-me').addEventListener('click', () => {
   else addRecipient({ userId: cfg.me.userId, name: cfg.me.name });
 });
 
+$('#allow-reassign').checked = cfg.allowReassign !== false;
+$('#allow-reassign').addEventListener('change', markDirty);
 $('#sequential').checked = state.sequential;
 $('#sequential').addEventListener('change', (e) => { state.sequential = e.target.checked; markDirty(); renderRecipients(); });
 $('#doc-title').value = cfg.title;
@@ -179,7 +200,8 @@ $('#message').addEventListener('input', markDirty);
 function fieldLabel(f) {
   const r = recipientOf(f.recipientKey);
   const who = r ? (r.name || r.role) : '';
-  return FIELD_TYPES[f.type].label + (who ? ' · ' + who : '');
+  const what = f.type === 'radio' ? (f.options.value || FIELD_TYPES.radio.label) : (f.options?.label || FIELD_TYPES[f.type].label);
+  return (f.options?.cond ? '⤷ ' : '') + what + (who ? ' · ' + who : '');
 }
 
 function refreshFieldLabels() {
@@ -268,6 +290,29 @@ function renderPropsRecipients() {
   showProps();
 }
 
+const TRIGGERS = ['checkbox', 'radio', 'dropdown'];
+const groupMembers = (f) => state.fields.filter((x) => x.type === 'radio' && x.recipientKey === f.recipientKey && x.options.group === f.options.group);
+/** Trigger choices for a condition: one entry per checkbox, dropdown and option group. */
+function triggerList(f) {
+  const out = [];
+  const seenGroups = new Set();
+  for (const x of state.fields) {
+    if (x === f || x.recipientKey !== f.recipientKey || !TRIGGERS.includes(x.type) || x.options.cond) continue;
+    if (x.type === 'radio') {
+      if (seenGroups.has(x.options.group)) continue;
+      seenGroups.add(x.options.group);
+      if (f.type === 'radio' && f.options.group === x.options.group) continue;
+      out.push({ field: x, label: t('signme', 'Option group "{group}"', { group: x.options.group }, undefined, { escape: false }), values: groupMembers(x).map((m) => m.options.value) });
+    } else if (x.type === 'checkbox') {
+      out.push({ field: x, label: x.options.label || t('signme', 'Checkbox on page {page}', { page: x.page + 1 }, undefined, { escape: false }), values: ['checked', 'unchecked'] });
+    } else {
+      out.push({ field: x, label: x.options.label || t('signme', 'Dropdown on page {page}', { page: x.page + 1 }, undefined, { escape: false }), values: x.options.choices || [] });
+    }
+  }
+  return out;
+}
+const eqLabel = (v) => (v === 'checked' ? t('signme', 'ticked') : v === 'unchecked' ? t('signme', 'not ticked') : v);
+
 function showProps() {
   const f = state.fields.find((x) => x.key === state.selected);
   $('#field-props').hidden = !f;
@@ -275,7 +320,64 @@ function showProps() {
   $('#prop-recipient').value = f.recipientKey;
   $('#prop-required').checked = f.required;
   $('#prop-required').disabled = f.type === 'date';
+  $('#prop-label-box').hidden = ['signature', 'initials', 'date', 'radio'].includes(f.type);
+  $('#prop-label').value = f.options.label || '';
+  $('#prop-choices-box').hidden = f.type !== 'dropdown';
+  $('#prop-choices').value = (f.options.choices || []).join('\n');
+  $('#prop-radio-box').hidden = f.type !== 'radio';
+  $('#prop-group').value = f.options.group || '';
+  $('#prop-value').value = f.options.value || '';
+  const groups = [...new Set(state.fields.filter((x) => x.type === 'radio' && x.recipientKey === f.recipientKey).map((x) => x.options.group))];
+  $('#prop-groups').innerHTML = groups.map((g) => `<option value="${esc(g)}">`).join('');
+  // Conditions
+  const condBox = $('#prop-cond-box');
+  const isTriggerTarget = state.fields.some((x) => x.options.cond && (x.options.cond.field === f.fkey || (f.type === 'radio' && groupMembers(f).some((m) => m.fkey === x.options.cond.field))));
+  condBox.hidden = ['signature', 'date'].includes(f.type) || isTriggerTarget;
+  if (condBox.hidden) return;
+  const list = triggerList(f);
+  const sel = $('#prop-cond-field');
+  sel.innerHTML = '';
+  sel.append(new Option(t('signme', 'Always shown'), ''));
+  for (const it of list) sel.append(new Option(it.label, it.field.fkey));
+  const cond = f.options.cond;
+  const current = cond ? list.find((it) => it.field.fkey === cond.field || (it.field.type === 'radio' && groupMembers(it.field).some((m) => m.fkey === cond.field))) : null;
+  sel.value = current ? current.field.fkey : '';
+  const eq = $('#prop-cond-eq');
+  eq.innerHTML = '';
+  $('#prop-cond-eq-box').hidden = !current;
+  if (current) {
+    for (const v of current.values) eq.append(new Option(eqLabel(v), v));
+    eq.value = current.values.includes(cond.equals) ? cond.equals : current.values[0];
+  }
 }
+
+const selectedField = () => state.fields.find((x) => x.key === state.selected);
+$('#prop-label').addEventListener('input', (e) => { const f = selectedField(); if (f) { f.options.label = e.target.value; markDirty(); } });
+$('#prop-choices').addEventListener('input', (e) => {
+  const f = selectedField();
+  if (!f) return;
+  f.options.choices = [...new Set(e.target.value.split('\n').map((s) => s.trim()).filter(Boolean))];
+  markDirty();
+});
+$('#prop-choices').addEventListener('change', showProps);
+$('#prop-group').addEventListener('change', (e) => { const f = selectedField(); if (f) { f.options.group = e.target.value.trim() || 'group1'; markDirty(); showProps(); } });
+$('#prop-value').addEventListener('input', (e) => { const f = selectedField(); if (f) { f.options.value = e.target.value; markDirty(); refreshFieldLabels(); } });
+const setCond = () => {
+  const f = selectedField();
+  if (!f) return;
+  const k = $('#prop-cond-field').value;
+  if (!k) delete f.options.cond;
+  else {
+    const it = triggerList(f).find((x) => x.field.fkey === k);
+    const eq = $('#prop-cond-eq').value;
+    f.options.cond = { field: k, equals: it && it.values.includes(eq) ? eq : (it ? it.values[0] : '') };
+  }
+  markDirty();
+  showProps();
+  refreshFieldLabels();
+};
+$('#prop-cond-field').addEventListener('change', setCond);
+$('#prop-cond-eq').addEventListener('change', setCond);
 
 $('#prop-recipient').addEventListener('change', (e) => {
   const f = state.fields.find((x) => x.key === state.selected);
@@ -286,7 +388,7 @@ $('#prop-recipient').addEventListener('change', (e) => {
 });
 $('#prop-required').addEventListener('change', (e) => {
   const f = state.fields.find((x) => x.key === state.selected);
-  if (f) { f.required = e.target.checked; markDirty(); refreshFieldLabels(); }
+  if (f) { for (const x of f.type === 'radio' ? groupMembers(f) : [f]) x.required = e.target.checked; markDirty(); refreshFieldLabels(); }
 });
 $('#prop-delete').addEventListener('click', () => state.selected && removeField(state.selected));
 
@@ -316,11 +418,21 @@ function onLayerClick(p, e) {
   const w = t.w / p.width;
   const h = t.h / p.height;
   const f = {
-    key: newKey('f'), recipientKey: state.active, type: state.placing, page: p.index, w, h,
+    key: newKey('f'), fkey: newKey('k'), recipientKey: state.active, type: state.placing, page: p.index, w, h,
     x: clamp((e.clientX - rect.left) / rect.width - w / 2, 0, 1 - w),
     y: clamp((e.clientY - rect.top) / rect.height - h / 2, 0, 1 - h),
-    required: state.placing !== 'checkbox',
+    required: !['checkbox', 'attachment'].includes(state.placing),
+    options: {},
   };
+  if (f.type === 'dropdown') f.options.choices = [t('signme', 'Option 1'), t('signme', 'Option 2')];
+  if (f.type === 'radio') {
+    // Join the group of the last option button placed for this recipient, or start one.
+    const last = [...state.fields].reverse().find((x) => x.type === 'radio' && x.recipientKey === f.recipientKey);
+    f.options.group = last ? last.options.group : 'group' + (new Set(state.fields.filter((x) => x.type === 'radio').map((x) => x.options.group)).size + 1);
+    const used = state.fields.filter((x) => x.type === 'radio' && x.recipientKey === f.recipientKey && x.options.group === f.options.group).length;
+    f.options.value = t('signme', 'Option {number}', { number: used + 1 }, undefined, { escape: false });
+    if (last) f.required = last.required;
+  }
   state.fields.push(f);
   markDirty();
   if (!e.shiftKey) setPlacing(null); // hold Shift to place several
@@ -334,14 +446,15 @@ function payload() {
     title: $('#doc-title').value.trim(),
     message: $('#message').value.trim(),
     sequential: state.sequential,
+    allowReassign: $('#allow-reassign').checked,
     remindDays: Number($('#remind-days').value),
     expireDays: Number($('#expire-days').value),
     protect: $('#protect').checked,
     protectPassword: $('#protect').checked ? $('#protect-password').value : '',
     recipients: state.recipients.map((r) => r.userId
       ? { key: r.key, userId: r.userId, order: r.order, role: r.role.trim() }
-      : { key: r.key, name: r.name.trim(), email: r.email.trim(), order: r.order, role: r.role.trim() }),
-    fields: state.fields.map((f) => ({ recipientKey: f.recipientKey, type: f.type, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required })),
+      : { key: r.key, name: r.name.trim(), email: r.email.trim(), order: r.order, role: r.role.trim(), inPerson: r.inPerson, useCode: r.useCode && !r.inPerson, accessCode: r.accessCode }),
+    fields: state.fields.map((f) => ({ recipientKey: f.recipientKey, type: f.type, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required, fkey: f.fkey, options: f.options })),
   };
 }
 
@@ -353,6 +466,8 @@ async function save() {
     cfg.protected = protect.checked;
     protectPw.value = '';
     syncProtect();
+    for (const r of state.recipients) { if (r.useCode && !r.inPerson && (r.accessCode || r.hasCode)) r.hasCode = true; else if (!r.useCode) r.hasCode = false; r.accessCode = ''; }
+    if (state.recipients.some((r) => !r.userId)) renderRecipients();
     $('#save-state').textContent = t('signme', 'Saved {time}', { time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }, undefined, { escape: false });
     return true;
   } catch (err) {
@@ -365,7 +480,7 @@ async function save() {
 $('#save-btn').addEventListener('click', save);
 $('#send-btn').addEventListener('click', async () => {
   for (const r of state.recipients) {
-    if (!r.userId && (!r.name.trim() || !r.email.trim())) {
+    if (!r.userId && (!r.name.trim() || (!r.email.trim() && !r.inPerson))) {
       if (r.role.trim() && !r.name.trim() && !r.email.trim()) return alert(t('signme', 'Choose who signs as {role}.', { role: r.role.trim() }, undefined, { escape: false }));
       return alert(cfg.allowExternal ? t('signme', 'Choose a Nextcloud user, or enter a name and email, for every recipient.') : t('signme', 'Choose a Nextcloud user for every recipient.'));
     }

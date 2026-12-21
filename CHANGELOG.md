@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1 – 2026-12-21
+
+- **Softer signing consent.** The consent no longer states that a drawn or typed signature *is* the legal equivalent of a handwritten one, which isn't true everywhere (in the EU, for example, a simple electronic signature is not automatically equivalent). It now says the signer agrees to sign electronically and intends the signature to have the same effect as a handwritten one, as far as the law allows. Updated in all 10 languages.
+
 ## 1.6.0 – 2026-12-21
 
 - **Access codes.** Senders can protect an outside signer's link with a code they share separately. Wrong codes are throttled; after 10 the link locks, the sender is emailed, and choosing *Change* with a new code unlocks it.

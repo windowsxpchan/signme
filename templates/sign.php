@@ -43,7 +43,7 @@ $public = !empty($_['public']);
     <h2><?php p($l->t('Review & sign electronically')); ?></h2>
     <p><?php p($l->t('%1$s has asked you to sign "%2$s".', [$owner['name'] . ($owner['email'] !== '' ? ' (' . $owner['email'] . ')' : ''), $env['title']])); ?></p>
     <div class="disclosure">
-      <p><b><?php p($l->t('Electronic Record and Signature Disclosure.')); ?></b> <?php p($l->t('By continuing you agree that you will receive this document electronically and that your electronic signature, made by drawing or typing your name, is the legal equivalent of your handwritten signature on this document.')); ?></p>
+      <p><b><?php p($l->t('Electronic Record and Signature Disclosure.')); ?></b> <?php p($l->t('By continuing, you agree to receive this document electronically and to sign it by drawing or typing your name. You intend this electronic signature to have the same effect as your handwritten signature, as far as the law allows.')); ?></p>
       <p><?php p($l->t('You can download a copy of the document at any time before or after signing. You may decline to sign electronically by choosing "Decline to sign"; please then contact the sender to arrange another way to sign.')); ?></p>
       <p><?php p($l->t('Your IP address, browser details and the time of each action are recorded in the document\'s audit trail.')); ?></p>
     </div>

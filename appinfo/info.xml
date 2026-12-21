@@ -16,7 +16,7 @@
 * **Oversight**: administrators choose who may send and which groups can see every envelope the organisation sends.
 
 Signers make simple electronic signatures (consent, signature mark and audit trail); the server's digital seal protects the finished document.]]></description>
-    <version>1.6.0</version>
+    <version>1.6.1</version>
     <licence>mit</licence>
     <author>SignMe contributors</author>
     <namespace>SignMe</namespace>

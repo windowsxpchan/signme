@@ -17,6 +17,7 @@ $whoLabel = $_['view'] === 'inbox' ? $l->t('From') : $l->t('Recipients');
   <div class="page-head">
     <h2><?php p($l->t('Signatures')); ?></h2>
     <div class="row">
+      <?php if ($_['canSend'] || $_['canOversee']): ?><a class="btn" href="<?php p($u->linkToRoute('signme.report.index')); ?>"><?php p($l->t('Reports')); ?></a><?php endif; ?>
       <?php if ($_['canSend']): ?><a class="btn" href="<?php p($u->linkToRoute('signme.integration.index')); ?>"><?php p($l->t('Integrations')); ?></a><?php endif; ?>
       <a class="btn" href="<?php p($u->linkToRoute('signme.verify.form')); ?>"><?php p($l->t('Verify a document')); ?></a>
       <?php if ($_['canSend']): ?><a class="btn primary" href="<?php p($u->linkToRoute('signme.page.newForm')); ?>"><?php p($l->t('+ Request signatures')); ?></a><?php endif; ?>
@@ -26,7 +27,7 @@ $whoLabel = $_['view'] === 'inbox' ? $l->t('From') : $l->t('Recipients');
   <nav class="tabs">
     <?php print_unescaped($tab('inbox', $l->t('For me to sign'), $_['waiting'])); ?>
     <?php if ($_['canSend'] || $_['view'] === 'sent'): ?><?php print_unescaped($tab('sent', $l->t('Sent'))); ?><?php print_unescaped($tab('drafts', $l->t('Drafts'), $_['draftCount'])); ?><?php endif; ?>
-    <?php if ($_['canSend']): ?><?php print_unescaped($tab('templates', $l->t('Templates'))); ?><?php endif; ?>
+    <?php if ($_['canSend']): ?><?php print_unescaped($tab('templates', $l->t('Templates'))); ?><?php print_unescaped($tab('bulk', $l->t('Bulk sends'))); ?><?php endif; ?>
     <?php if ($_['canOversee']): ?><?php print_unescaped($tab('all', $l->t('Everyone\'s envelopes'))); ?><?php endif; ?>
   </nav>
 
@@ -58,7 +59,7 @@ $whoLabel = $_['view'] === 'inbox' ? $l->t('From') : $l->t('Recipients');
                 <?php if (!$t['mine']): ?> · <?php p($l->t('shared by %s', [$t['owner']])); ?><?php elseif ($t['shareGroups']): ?> · <?php p($l->t('shared with %s', [implode(', ', $t['shareGroupNames'])])); ?><?php endif; ?></div>
               <div class="roles"><?php foreach ($t['roles'] as $r): ?><span class="badge"><?php p($r); ?></span><?php endforeach; ?></div>
             </div>
-            <button type="button" class="btn primary tpl-use"><?php p($l->t('Use template')); ?></button>
+            <div class="row"><a class="btn tpl-bulk" href="<?php p(str_replace('__UID__', $t['uid'], $_['templateConfig']['bulkUrl'])); ?>"><?php p($l->t('Bulk send')); ?></a><button type="button" class="btn primary tpl-use"><?php p($l->t('Use template')); ?></button></div>
           </div>
           <?php if ($t['mine']): ?>
           <details>
@@ -80,6 +81,33 @@ $whoLabel = $_['view'] === 'inbox' ? $l->t('From') : $l->t('Recipients');
         </div>
       <?php endforeach; ?>
       </div>
+    <?php endif; ?>
+  <?php elseif ($_['view'] === 'bulk'): ?>
+    <?php if (!$_['batches']): ?>
+      <div class="empty">
+        <div class="big">📨</div>
+        <p><?php p($l->t('No bulk sends yet.')); ?></p>
+        <p class="muted"><?php p($l->t('To send one document to many people, each with their own copy, open Templates and choose "Bulk send" on a template.')); ?></p>
+      </div>
+    <?php else: ?>
+    <table class="list">
+      <thead><tr><th><?php p($l->t('Bulk send')); ?></th><th><?php p($l->t('People')); ?></th><th><?php p($l->t('Status')); ?></th><th><?php p($l->t('Created')); ?></th></tr></thead>
+      <tbody>
+      <?php foreach ($_['batches'] as $row): $b = $row['batch']; $s = $row['stats']; ?>
+        <tr>
+          <td data-label="<?php p($l->t('Bulk send')); ?>"><a class="title" href="<?php p($u->linkToRoute('signme.bulk.show', ['uid' => $b['uid']])); ?>"><?php p($b['name']); ?></a>
+            <div class="muted small"><?php p($l->t('Each person signs as %s', [$b['role']])); ?></div></td>
+          <td data-label="<?php p($l->t('People')); ?>"><?php p((string) $s['total']); ?></td>
+          <td data-label="<?php p($l->t('Status')); ?>">
+            <?php if ($b['status'] === 'running'): ?><span class="badge sent"><?php p($l->t('Sending')); ?></span><?php endif; ?>
+            <div class="progress"><i style="width:<?php p((string) ($s['total'] ? round(100 * $s['completed'] / $s['total']) : 0)); ?>%"></i></div>
+            <span class="muted small"><?php p($l->t('%1$s of %2$s signed', [$s['completed'], $s['total']])); ?><?php if ($s['failed']): ?> · <?php p($l->n('%n not sent', '%n not sent', $s['failed'])); ?><?php endif; ?></span>
+          </td>
+          <td data-label="<?php p($l->t('Created')); ?>" class="muted small"><?php p(View::date($b['created_at'])); ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
     <?php endif; ?>
   <?php elseif (!$_['list']): ?>
     <div class="empty">

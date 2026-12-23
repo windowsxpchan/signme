@@ -27,6 +27,21 @@ return [
         ['name' => 'template#update', 'url' => '/templates/{uid}', 'verb' => 'POST'],
         ['name' => 'template#delete', 'url' => '/templates/{uid}/delete', 'verb' => 'POST'],
 
+        // Bulk sending
+        ['name' => 'bulk#form', 'url' => '/bulk/new/{template}', 'verb' => 'GET'],
+        ['name' => 'bulk#create', 'url' => '/bulk/new/{template}', 'verb' => 'POST'],
+        ['name' => 'bulk#check', 'url' => '/bulk/check', 'verb' => 'POST'],
+        ['name' => 'bulk#show', 'url' => '/bulk/{uid}', 'verb' => 'GET'],
+        ['name' => 'bulk#status', 'url' => '/bulk/{uid}/status', 'verb' => 'POST'],
+        ['name' => 'bulk#remind', 'url' => '/bulk/{uid}/remind', 'verb' => 'POST'],
+        ['name' => 'bulk#void', 'url' => '/bulk/{uid}/void', 'verb' => 'POST'],
+        ['name' => 'bulk#retry', 'url' => '/bulk/{uid}/retry', 'verb' => 'POST'],
+        ['name' => 'bulk#export', 'url' => '/bulk/{uid}/export', 'verb' => 'GET'],
+
+        // Reports
+        ['name' => 'report#index', 'url' => '/reports', 'verb' => 'GET'],
+        ['name' => 'report#export', 'url' => '/reports/export', 'verb' => 'GET'],
+
         // Integrations (webhooks and API help)
         ['name' => 'integration#index', 'url' => '/integrations', 'verb' => 'GET'],
         ['name' => 'integration#create', 'url' => '/integrations/webhooks', 'verb' => 'POST'],
@@ -89,5 +104,9 @@ return [
         ['name' => 'api#remind', 'url' => '/api/v1/envelopes/{uid}/remind', 'verb' => 'POST'],
         ['name' => 'api#void', 'url' => '/api/v1/envelopes/{uid}/void', 'verb' => 'POST'],
         ['name' => 'api#templates', 'url' => '/api/v1/templates', 'verb' => 'GET'],
+        ['name' => 'api#batches', 'url' => '/api/v1/batches', 'verb' => 'GET'],
+        ['name' => 'api#createBatch', 'url' => '/api/v1/batches', 'verb' => 'POST'],
+        ['name' => 'api#batch', 'url' => '/api/v1/batches/{uid}', 'verb' => 'GET'],
+        ['name' => 'api#report', 'url' => '/api/v1/reports', 'verb' => 'GET'],
     ],
 ];

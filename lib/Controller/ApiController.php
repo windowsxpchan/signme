@@ -41,6 +41,8 @@ class ApiController extends OCSController
         private AuditService $audit,
         private Serializer $serializer,
         private \OCP\IGroupManager $groups,
+        private \OCA\SignMe\Service\BulkService $bulk,
+        private \OCA\SignMe\Service\ReportService $reports,
     ) {
         parent::__construct('signme', $request);
     }
@@ -161,6 +163,75 @@ class ApiController extends OCSController
         return new DataResponse(['templates' => array_map(fn($t) => $this->serializer->template($t, $this->templates->roles($t)), $rows)]);
     }
 
+    #[NoAdminRequired]
+    public function batches(): DataResponse
+    {
+        return new DataResponse(['batches' => array_map(fn($b) => $this->batchJson($b, false), $this->store->batches([$this->me()->getUID()]))]);
+    }
+
+    #[NoAdminRequired]
+    public function batch(string $uid): DataResponse
+    {
+        $b = $this->bulk->viewable($this->me(), $uid);
+        if (!$b) {
+            return $this->error(L::t('Not found'), Http::STATUS_NOT_FOUND);
+        }
+        return new DataResponse($this->batchJson($b, true));
+    }
+
+    /**
+     * Bulk send a template: one envelope per person, each person signing as the given role.
+     *   {"templateId": "...", "role": "Employee", "recipients": [{"name": "...", "email": "...", "accessCode": "..."} | {"userId": "bob"}],
+     *    "group": "staff" (instead of recipients), "roles": {"Manager": {"userId": "alice"}}, "name": "...", "protectPassword": "..."}
+     * Up to 500 people. The first copies are sent at once and the rest in the background.
+     */
+    #[NoAdminRequired]
+    #[UserRateLimit(limit: 20, period: 3600)]
+    public function createBatch(): DataResponse
+    {
+        $me = $this->me();
+        if (!$this->access->canSend($me)) {
+            return $this->error(L::t('Your administrator has limited who can send documents for signature.'), Http::STATUS_FORBIDDEN);
+        }
+        $p = $this->request->getParams();
+        $t = $this->templates->usable($me, (string) ($p['templateId'] ?? ''));
+        if (!$t) {
+            return $this->error(L::t('That template does not exist, or it is not shared with you.'), Http::STATUS_NOT_FOUND);
+        }
+        try {
+            $rows = !empty($p['group']) ? $this->bulk->groupRows($me, (string) $p['group'])
+                : array_values(array_filter(is_array($p['recipients'] ?? null) ? $p['recipients'] : [], 'is_array'));
+            $b = $this->bulk->create($me, $t, (string) ($p['role'] ?? ''), $rows, is_array($p['roles'] ?? null) ? $p['roles'] : [],
+                ['name' => (string) ($p['name'] ?? ''), 'protectPassword' => (string) ($p['protectPassword'] ?? '')]);
+        } catch (\DomainException $e) {
+            return $this->error($e->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY);
+        }
+        return new DataResponse($this->batchJson($b, true), Http::STATUS_CREATED);
+    }
+
+    private function batchJson(array $b, bool $rows): array
+    {
+        $out = ['id' => $b['uid'], 'name' => $b['name'], 'role' => $b['role'], 'status' => $b['status'], 'createdAt' => $b['created_at'],
+            'finishedAt' => $b['finished_at'], 'template' => $this->store->template((int) $b['template_id'])['uid'] ?? null, 'stats' => $this->bulk->stats($b)];
+        if ($rows) {
+            $out['recipients'] = array_map(fn($r) => ['name' => $r['name'], 'email' => $r['email'] ?: null, 'userId' => $r['userId'],
+                'state' => $r['state'], 'error' => $r['error'], 'envelope' => $r['envelope']['uid'] ?? null, 'status' => $r['envelope']['status'] ?? null,
+                'viewedAt' => $r['viewedAt'], 'signedAt' => $r['signedAt']], $this->bulk->rows($b));
+        }
+        return $out;
+    }
+
+    /** Sending statistics. range: 30, 90, 365 or all (days, by when envelopes were sent); scope: mine or all (overseers only). */
+    #[NoAdminRequired]
+    public function report(string $range = '90', string $scope = 'mine'): DataResponse
+    {
+        $range = in_array($range, \OCA\SignMe\Service\ReportService::RANGES, true) ? $range : '90';
+        if ($scope === 'all' && !$this->access->canOversee($this->me())) {
+            return $this->error(L::t('Only people who oversee all envelopes can see everyone\'s statistics.'), Http::STATUS_FORBIDDEN);
+        }
+        return new DataResponse($this->reports->summary($this->reports->owners($this->me(), $scope), $range));
+    }
+
     /**
      * Create an envelope, either from a template:
      *   {"templateId": "...", "roles": {"Tenant": {"userId": "bob"} | {"name": "...", "email": "..."}}}
@@ -188,7 +259,7 @@ class ApiController extends OCSController
                     return $this->error(L::t('That template does not exist, or it is not shared with you.'), Http::STATUS_NOT_FOUND);
                 }
                 $env = $this->templates->createDraft($me, $t, $allowExternal);
-                $in = $this->draftInput($env);
+                $in = $this->envelopes->draftInput($env);
                 $roles = is_array($p['roles'] ?? null) ? $p['roles'] : [];
                 foreach ($in['recipients'] as &$r) {
                     $who = $roles[$r['role']] ?? null;
@@ -208,7 +279,7 @@ class ApiController extends OCSController
                     return $this->error(L::t('Choose a PDF up to 25 MB.'));
                 }
                 $env = $this->envelopes->create($me, $file->getContent(), $file->getName(), $file->getId(), isset($p['pdfPassword']) ? (string) $p['pdfPassword'] : null);
-                $in = $this->draftInput($env);
+                $in = $this->envelopes->draftInput($env);
                 $in['recipients'] = [];
                 foreach (is_array($p['recipients'] ?? null) ? $p['recipients'] : [] as $i => $r) {
                     $r = is_array($r) ? $r : [];
@@ -262,29 +333,6 @@ class ApiController extends OCSController
             return $this->error($e->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY);
         }
         return new DataResponse($this->full($env), Http::STATUS_CREATED);
-    }
-
-    /** The current draft in the shape savePrepare() takes. */
-    private function draftInput(array $env): array
-    {
-        $recips = $this->store->recipients((int) $env['id']);
-        return [
-            'title' => (string) $env['title'],
-            'message' => (string) $env['message'],
-            'sequential' => (bool) $env['sequential'],
-            'allowReassign' => !empty($env['allow_reassign']),
-            'remindDays' => (int) $env['remind_days'],
-            'expireDays' => (int) $env['expire_days'],
-            'protect' => !empty($env['output_password']),
-            'protectPassword' => '',
-            'recipients' => array_map(fn($r) => ['key' => 'r' . $r['id'], 'order' => (int) $r['routing_order'], 'role' => (string) $r['role'], 'inPerson' => !empty($r['in_person'])]
-                + ($r['user_id'] ? ['userId' => $r['user_id']] : ['name' => (string) $r['name'], 'email' => (string) $r['email']]), $recips),
-            'fields' => array_map(fn($f) => [
-                'recipientKey' => 'r' . $f['recipient_id'], 'type' => $f['type'], 'page' => (int) $f['page'],
-                'x' => (float) $f['x'], 'y' => (float) $f['y'], 'w' => (float) $f['w'], 'h' => (float) $f['h'], 'required' => (bool) $f['required'],
-                'fkey' => $f['fkey'], 'options' => EnvelopeService::options($f),
-            ], $this->store->fields((int) $env['id'])),
-        ];
     }
 
     #[NoAdminRequired]

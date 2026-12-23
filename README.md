@@ -46,6 +46,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 | ⏰ Reminders and expiry | **Automatic reminders and expiry dates, included** | Varies by plan |
 | 🔌 API and webhooks | **REST API and signed webhooks, included** | Higher-priced plans |
 | 🎨 Branding | **Your logo, colour and company name, included** | Higher-priced plans |
+| 📬 Bulk send and reports | **Included** | Business plans |
 
 ## 🚀 Features
 
@@ -54,6 +55,8 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **🔀 Conditional fields.** Show a field only when a box is ticked, an option is picked or a dropdown has a certain value.
 - **👥 Sign with colleagues or anyone.** Pick Nextcloud users (search follows your sharing settings) or invite outside people by email. They need no account.
 - **📋 Templates.** Save a document you send often, with its fields, signing order, settings and roles like *Tenant* or *Landlord*. Use it in one click and just choose who signs. Share templates with Nextcloud groups so the whole team sends the same contract.
+- **📬 Bulk send.** Send a template to up to 500 people at once, from a pasted list, a CSV file or a Nextcloud group. Each person gets their own copy, and a progress page lets you remind everyone who hasn't signed, retry copies that failed to send, void the rest and export a CSV.
+- **📊 Reports.** Sent, completed and waiting envelopes, completion rate and typical time to sign, by month, sender and template, for the last 30 days, 90 days, 12 months or all time. Export as CSV. People who oversee all envelopes can see everyone's figures.
 - **🔢 Any order or signing in order.** Each signer is notified when it's their turn.
 - **🔐 Access codes.** Protect an outside signer's link with a code you give them separately, for example by phone. After 10 wrong codes the link locks and you're told; set a new code to unlock it.
 - **🖊️ In-person signing.** Hand your tablet or laptop to someone in the office: they review and sign on your device, and the audit trail records that you hosted it.
@@ -69,7 +72,7 @@ Paying per seat or per envelope to get a contract signed adds up fast, and your 
 - **✅ Verify any copy.** Check that a PDF is an unmodified completed document, from Files or from a public verification page.
 - **🔔 Fully integrated.** Notifications, activity stream, emails, a Dashboard widget and unified search.
 - **🌍 10 languages.** English, German, French, Spanish, Dutch, Italian, Brazilian Portuguese, Polish, Japanese and Simplified Chinese. Everyone sees SignMe in their own Nextcloud language, emails go out in each recipient's language, and outside signers get the sender's.
-- **🔌 REST API and webhooks.** Create, send, remind, void and download envelopes from other systems with a Nextcloud app password, and get a signed POST to your address when envelopes are sent, signed, passed on, completed, declined, voided or expire. See *Signatures → Integrations*.
+- **🔌 REST API and webhooks.** Create, send, remind, void and download envelopes, start bulk sends and read reports from other systems with a Nextcloud app password, and get a signed POST to your address when envelopes are sent, signed, passed on, completed, declined, voided or expire. See *Signatures → Integrations*.
 - **🎨 Branding.** Put your company name, logo and accent colour on signing pages, emails and the certificate of completion.
 - **🛡️ Admin controls.** Choose which groups may send, which groups oversee every envelope, and whether outside signers are allowed.
 - **🪶 Zero dependencies.** Pure PHP with its own PDF engine. No Composer packages and no external services. PDF.js is bundled for viewing.
@@ -191,8 +194,7 @@ Yes. The signing page works on phones and tablets, and you can draw your signatu
 - [x] Scheduled reminders and expiry dates (1.2.0)
 - [x] Translations: 9 languages besides English (1.5.0)
 - [x] Access codes, more field types, conditional fields, attachments, decline and pass on, in-person signing, REST API and webhooks, branding (1.6.0)
-- [ ] Bulk send: one document to many people, each with their own copy
-- [ ] Reports and CSV export
+- [x] Bulk send and reports with CSV export (1.7.0)
 - [ ] Nextcloud App Store listing
 
 ## 🤝 Contributing

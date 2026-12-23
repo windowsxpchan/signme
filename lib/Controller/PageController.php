@@ -45,6 +45,7 @@ class PageController extends Controller
         private IURLGenerator $urls,
         private ISearch $collaborators,
         private TemplateService $templates,
+        private \OCA\SignMe\Service\BulkService $bulk,
     ) {
         parent::__construct('signme', $request);
     }
@@ -101,8 +102,8 @@ class PageController extends Controller
         $uid = $me->getUID();
         $canSend = $this->access->canSend($me);
         $canOversee = $this->access->canOversee($me);
-        $views = ['inbox', 'sent', 'drafts', 'all', 'templates'];
-        if (!in_array($view, $views, true) || ($view === 'all' && !$canOversee) || ($view === 'templates' && !$canSend) || (in_array($view, ['sent', 'drafts'], true) && !$canSend && !$this->store->envelopesOwnedBy($uid))) {
+        $views = ['inbox', 'sent', 'drafts', 'all', 'templates', 'bulk'];
+        if (!in_array($view, $views, true) || ($view === 'all' && !$canOversee) || (in_array($view, ['templates', 'bulk'], true) && !$canSend && !$this->store->batches([$uid], 1)) || (in_array($view, ['sent', 'drafts'], true) && !$canSend && !$this->store->envelopesOwnedBy($uid))) {
             $view = 'inbox';
         }
         $statuses = ['sent', 'completed', 'declined', 'voided', 'expired'];
@@ -110,7 +111,7 @@ class PageController extends Controller
 
         $rows = match ($view) {
             'inbox' => $this->store->receivedBy($uid),
-            'templates' => [],
+            'templates', 'bulk' => [],
             'drafts' => $this->store->listEnvelopes([$uid], $uid, 'draft'),
             'sent' => array_values(array_filter($this->store->listEnvelopes([$uid], $uid, $status ?: null), fn($e) => $e['status'] !== 'draft')),
             'all' => array_values(array_filter($this->store->listEnvelopes(null, $uid, $status ?: null), fn($e) => $e['status'] !== 'draft')),
@@ -140,9 +141,11 @@ class PageController extends Controller
             'canOversee' => $canOversee,
             'draftCount' => count($this->store->listEnvelopes([$uid], $uid, 'draft')),
             'templates' => $view === 'templates' ? $this->templates->listFor($me) : [],
+            'batches' => $view === 'bulk' ? array_map(fn($b) => ['batch' => $b, 'stats' => $this->bulk->stats($b)], $this->store->batches([$uid])) : [],
             'shareGroups' => $view === 'templates' ? $this->templates->shareableGroups($me) : [],
             'templateConfig' => [
                 'useUrl' => $this->urls->linkToRoute('signme.template.use', ['uid' => '__UID__']),
+                'bulkUrl' => $this->urls->linkToRoute('signme.bulk.form', ['template' => '__UID__']),
                 'updateUrl' => $this->urls->linkToRoute('signme.template.update', ['uid' => '__UID__']),
                 'deleteUrl' => $this->urls->linkToRoute('signme.template.delete', ['uid' => '__UID__']),
             ],

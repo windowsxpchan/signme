@@ -473,6 +473,29 @@ class EnvelopeService
 
     // --------------------------------------------------------------- send
 
+    /** The current draft in the shape savePrepare() takes. */
+    public function draftInput(array $env): array
+    {
+        $recips = $this->store->recipients((int) $env['id']);
+        return [
+            'title' => (string) $env['title'],
+            'message' => (string) $env['message'],
+            'sequential' => (bool) $env['sequential'],
+            'allowReassign' => !empty($env['allow_reassign']),
+            'remindDays' => (int) $env['remind_days'],
+            'expireDays' => (int) $env['expire_days'],
+            'protect' => !empty($env['output_password']),
+            'protectPassword' => '',
+            'recipients' => array_map(fn($r) => ['key' => 'r' . $r['id'], 'order' => (int) $r['routing_order'], 'role' => (string) $r['role'], 'inPerson' => !empty($r['in_person'])]
+                + ($r['user_id'] ? ['userId' => $r['user_id']] : ['name' => (string) $r['name'], 'email' => (string) $r['email']]), $recips),
+            'fields' => array_map(fn($f) => [
+                'recipientKey' => 'r' . $f['recipient_id'], 'type' => $f['type'], 'page' => (int) $f['page'],
+                'x' => (float) $f['x'], 'y' => (float) $f['y'], 'w' => (float) $f['w'], 'h' => (float) $f['h'], 'required' => (bool) $f['required'],
+                'fkey' => $f['fkey'], 'options' => self::options($f),
+            ], $this->store->fields((int) $env['id'])),
+        ];
+    }
+
     /** @throws \DomainException */
     public function send(array $env): void
     {

@@ -15,6 +15,8 @@ class Store
     public const A = 'signme_audit';
     public const T = 'signme_templates';
     public const W = 'signme_webhooks';
+    public const B = 'signme_batches';
+    public const BI = 'signme_batch_items';
 
     public function __construct(private IDBConnection $db)
     {
@@ -342,5 +344,87 @@ class Store
         $h = $res->fetchOne();
         $res->closeCursor();
         return $h === false ? null : (string) $h;
+    }
+
+    // ------------------------------------------------------------ batches
+
+    public function batch(int $id): ?array
+    {
+        return $this->one(self::B, ['id' => $id]);
+    }
+
+    public function batchByUid(string $uid): ?array
+    {
+        return $this->one(self::B, ['uid' => $uid]);
+    }
+
+    /** @param string[]|null $owners null = every owner */
+    public function batches(?array $owners, int $limit = 200): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::B);
+        if ($owners !== null) {
+            $qb->where($qb->expr()->in('owner_uid', $qb->createNamedParameter($owners ?: ['-'], IQueryBuilder::PARAM_STR_ARRAY)));
+        }
+        $qb->orderBy('id', 'DESC')->setMaxResults($limit);
+        return $this->all($qb);
+    }
+
+    public function batchItems(int $batchId, ?string $status = null, int $limit = 100000): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::BI)->where($qb->expr()->eq('batch_id', $qb->createNamedParameter($batchId, IQueryBuilder::PARAM_INT)));
+        if ($status !== null) {
+            $qb->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($status)));
+        }
+        $qb->orderBy('id', 'ASC')->setMaxResults($limit);
+        return $this->all($qb);
+    }
+
+    public function batchEnvelopes(int $batchId): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::E)->where($qb->expr()->eq('batch_id', $qb->createNamedParameter($batchId, IQueryBuilder::PARAM_INT)));
+        return $this->all($qb);
+    }
+
+    public function deleteBatch(int $id): void
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->delete(self::BI)->where($qb->expr()->eq('batch_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+        $qb = $this->db->getQueryBuilder();
+        $qb->delete(self::B)->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+    }
+
+    /** Envelopes for reports: everything except drafts, optionally limited to owners and a sent-at range. */
+    public function reportEnvelopes(?array $owners, ?string $from, ?string $to): array
+    {
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')->from(self::E)->where($qb->expr()->neq('status', $qb->createNamedParameter('draft')));
+        if ($owners !== null) {
+            $qb->andWhere($qb->expr()->in('owner_uid', $qb->createNamedParameter($owners ?: ['-'], IQueryBuilder::PARAM_STR_ARRAY)));
+        }
+        if ($from !== null) {
+            $qb->andWhere($qb->expr()->gte('sent_at', $qb->createNamedParameter($from)));
+        }
+        if ($to !== null) {
+            $qb->andWhere($qb->expr()->lt('sent_at', $qb->createNamedParameter($to)));
+        }
+        $qb->orderBy('id', 'DESC')->setMaxResults(20000);
+        return $this->all($qb);
+    }
+
+    /** Recipients of many envelopes at once, grouped by envelope id. */
+    public function recipientsOf(array $envIds): array
+    {
+        $out = [];
+        foreach (array_chunk(array_map('intval', $envIds), 500) as $chunk) {
+            $qb = $this->db->getQueryBuilder();
+            $qb->select('*')->from(self::R)->where($qb->expr()->in('envelope_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+            foreach ($this->all($qb) as $r) {
+                $out[(int) $r['envelope_id']][] = $r;
+            }
+        }
+        return $out;
     }
 }

@@ -8,7 +8,7 @@
 
 * **Request signatures from Files**: choose *Request signatures* on any PDF, add colleagues or outside people, and place signature, initials, date, name, text, checkbox, dropdown, option and attachment fields, including fields that only appear on a condition.
 * **Sign anywhere**: Nextcloud users sign from a notification; outside signers get a private email link, optionally protected by an access code, and need no account. Hand your device over for in-person signing.
-* **Flexible flows**: signing order, templates with roles, automatic reminders, expiry dates, decline with a reason, and passing a request on to a colleague.
+* **Flexible flows**: signing order, templates with roles, bulk send to many people, automatic reminders, expiry dates, decline with a reason, and passing a request on to a colleague.
 * **Sealed and verifiable**: the completed PDF gets a certificate of completion, a tamper-evident audit trail and a certificate-based digital seal, with optional RFC 3161 trusted timestamps. Check any copy from Files or a public verification page.
 * **Password-protected PDFs**: open protected uploads and lock signed copies with AES-256.
 * **Integrations**: a REST API and signed webhooks for HR, CRM and other systems.
@@ -16,7 +16,7 @@
 * **Oversight**: administrators choose who may send and which groups can see every envelope the organisation sends.
 
 Signers make simple electronic signatures (consent, signature mark and audit trail); the server's digital seal protects the finished document.]]></description>
-    <version>1.6.1</version>
+    <version>1.7.0</version>
     <licence>mit</licence>
     <author>SignMe contributors</author>
     <namespace>SignMe</namespace>

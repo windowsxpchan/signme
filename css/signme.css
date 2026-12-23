@@ -299,3 +299,30 @@ body.signme-placing .signme .field-layer { cursor: crosshair; }
 .signme .recipient .rextra { display: flex; flex-direction: column; gap: 4px; margin: 2px 0; }
 .signme .recipient .rextra label.check { justify-content: flex-start; }
 .signme .recipient .rextra label.check input[type=checkbox] { width: auto; height: auto; min-height: 0; flex: none; margin: 0; }
+
+/* Bulk sending and reports */
+.signme .bulk-form { max-width: 760px; }
+.signme .bulk-form .card { display: grid; gap: 10px; }
+.signme .bulk-form h3 { margin: 0; }
+.signme .bulk-form textarea { font-family: var(--font-face-monospace, monospace); font-size: 13px; min-height: 140px; }
+.signme .bulk-form .seg { display: flex; gap: 4px 18px; flex-wrap: wrap; }
+.signme .bulk-errors { margin: 0; padding: 8px 12px 8px 28px; border: 1px solid var(--sm-err); border-radius: var(--sm-radius); color: var(--color-error-text, var(--sm-err)); font-size: 13px; }
+.signme .other-role { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--sm-line); }
+.signme .other-role .row input { flex: 1 1 200px; margin: 0; }
+.signme .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.signme .kpi { border: 1px solid var(--sm-line); border-radius: var(--sm-radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.signme .kpi b { font-size: 24px; line-height: 1.2; }
+.signme .kpi span { color: var(--sm-muted); font-size: 13px; }
+.signme .kpi.bad b { color: var(--color-error-text, var(--sm-err)); }
+.signme .progress.wide { max-width: none; height: 8px; }
+.signme .bulk-actions { margin: 12px 0 16px; }
+.signme .filters .sep { display: inline-block; width: 1px; height: 18px; background: var(--sm-line); margin: 0 6px; vertical-align: middle; }
+.signme .bars { display: flex; align-items: flex-end; gap: 10px; overflow-x: auto; padding-top: 8px; }
+.signme .bar { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; }
+.signme .bar .cols { height: 140px; display: flex; align-items: flex-end; gap: 3px; }
+.signme .bar .cols i { display: block; width: 14px; border-radius: 3px 3px 0 0; min-height: 1px; }
+.signme .bars i.sent, .signme .legend .sw.sent { background: var(--sm-brand); }
+.signme .bars i.done, .signme .legend .sw.done { background: var(--color-success-text, var(--sm-ok)); }
+.signme .legend { display: flex; align-items: center; gap: 6px; color: var(--sm-muted); }
+.signme .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 8px; }
+.signme .legend .sw:first-child { margin-left: 0; }

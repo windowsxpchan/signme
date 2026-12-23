@@ -31,3 +31,5 @@ jobs:
         run: php tests/timestamp_test.php
       - name: Translation checks
         run: php tests/l10n.php --check
+      - name: CSV export test
+        run: php tests/csv_test.php

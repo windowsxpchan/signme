@@ -59,6 +59,10 @@ $base = $_['apiBase'];
       <dt>GET</dt><dd class="mono">/envelopes/{id}/document?which=signed|original</dd>
       <dt>GET</dt><dd class="mono">/envelopes/{id}/audit</dd>
       <dt>GET</dt><dd class="mono">/templates</dd>
+      <dt>GET</dt><dd class="mono">/batches</dd>
+      <dt>GET</dt><dd class="mono">/batches/{id}</dd>
+      <dt>POST</dt><dd class="mono">/batches</dd>
+      <dt>GET</dt><dd class="mono">/reports?range=30|90|365|all&amp;scope=mine|all</dd>
     </dl>
     <p class="muted small"><?php p($l->t('Base address')); ?>: <span class="mono"><?php p($base); ?></span></p>
     <h4><?php p($l->t('Example: send a template')); ?></h4>

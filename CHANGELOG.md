@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 – 2026-12-23
+
+- **Bulk send.** Choose *Bulk send* on a template to send it to up to 500 people at once: paste a list (name, email and an optional access code), load a CSV file, or pick a Nextcloud group you belong to. Each person gets their own copy. People whose email belongs to a Nextcloud account sign as that user.
+- A *Bulk sends* tab and a progress page for each send: remind everyone who hasn't signed (the sender is skipped), retry copies that failed to send, void all unsigned copies, and export a CSV. Large sends finish in the background.
+- **Reports.** A new *Reports* page shows sent, completed and waiting envelopes, the completion rate and typical times to open and complete, by month, sender and template, for 30 days, 90 days, 12 months or all time. People who oversee all envelopes can switch to everyone's figures. Export as CSV; cells that a spreadsheet would run as formulas are escaped.
+- API: `GET/POST /batches`, `GET /batches/{id}` and `GET /reports`.
+- Translations for all new text in the 9 languages.
+- A database migration adds the bulk send tables. Run `occ upgrade` after updating.
+
 ## 1.6.1 – 2026-12-21
 
 - **Softer signing consent.** The consent no longer states that a drawn or typed signature *is* the legal equivalent of a handwritten one, which isn't true everywhere (in the EU, for example, a simple electronic signature is not automatically equivalent). It now says the signer agrees to sign electronically and intends the signature to have the same effect as a handwritten one, as far as the law allows. Updated in all 10 languages.
